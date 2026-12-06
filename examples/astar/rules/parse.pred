@@ -1,0 +1,33 @@
+# Turn the ASCII map into Grid, Wall, Start, and Goal facts.
+module parse (strategy: breadth)
+use vocab.*
+
+extern python "ext.gridmap" {
+  fn cells_of(rows: list[str], ch: str) -> list[list[int]]
+}
+
+rule read_map
+  salience sense
+when
+  Map(rows: rows)
+then
+  assert Grid(width: len(rows[0]), height: len(rows)) keep
+  for c in cells_of(rows, "#") {
+    assert Wall(x: c[0], y: c[1]) keep
+  }
+  for c in cells_of(rows, "S") {
+    assert Start(x: c[0], y: c[1]) keep
+  }
+  for c in cells_of(rows, "G") {
+    assert Goal(x: c[0], y: c[1]) keep
+  }
+end
+
+test "a map becomes cells" {
+  given { Map(rows: ["S.#", "..G"]) }
+  run
+  expect Grid(width: 3, height: 2)
+  expect Wall(x: 2, y: 0)
+  expect Start(x: 0, y: 0)
+  expect Goal(x: 2, y: 1)
+}

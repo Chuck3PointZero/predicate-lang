@@ -1,0 +1,53 @@
+# How an agent talks to the Linda space through its host.
+#
+# Rules assert Op facts; the host submits each to the space and retracts it. Answers come
+# back as Reply facts (tagged like the Op), and tuples delivered by `event` subscriptions
+# (rd semantics: existing matches first, then new ones) come back as Event facts.
+# Fields use the space's (kind, text) encoding.
+module vocab
+
+template Role: state, input { name: str }                 ## searcher | checker | coordinator
+template Me: state, input { name: str }                   ## this agent's name in the space
+template Started: state { role: str }
+
+template Op: state, output {
+  tag:      str
+  op:       str                                   ## claim | out | in | event | ...
+  fields:   list[tuple[str, str]] = []
+  lease:    int = 0
+  existing: bool = true
+}
+
+template Reply: state, input { tag: str; status: str; fields: list[tuple[str, str]] = [] }
+template Event: state, input { sub: str; kind: str; fields: list[tuple[str, str]] = []; seq: int = 0 }
+
+## Anything that went wrong, for the host to report (a refused claim, an invariant broken).
+template Failed: state, output { what: str }
+
+## For the host's metrics only; nothing in the program reads it.
+template Trace: state, output { event: str; origin: str = "" }
+
+const FOREVER: int = 600000                         ## lease (ms); the host's clock never advances
+
+fn s_f(s: str) -> tuple[str, str] = ("str", s)
+fn i_f(n: int) -> tuple[str, str] = ("int", str(n))
+fn any_s() -> tuple[str, str] = ("?str", "")
+fn any_i() -> tuple[str, str] = ("?int", "")
+fn head(f: list[tuple[str, str]]) -> str = if len(f) > 0 then f[0].1 else ""
+
+rule replied_ok
+  salience cleanup
+when
+  r = Reply(status: "ok")
+then
+  retract r
+end
+
+rule replied_error
+  salience guard
+when
+  r = Reply(tag: t, status: s & != "ok")
+then
+  retract r
+  assert Failed(what: t + ": " + s) keep
+end

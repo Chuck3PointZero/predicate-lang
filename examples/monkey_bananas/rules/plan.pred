@@ -1,0 +1,379 @@
+# Monkey and Bananas: means-ends planning with a goal stack.
+#
+# Goals are facts. For every kind of goal there are rules that notice it is satisfied
+# (and retract it), rules that act when the preconditions hold, and rules that post a
+# subgoal for a missing precondition. The `means_ends` strategy prefers the instantiation
+# whose *first* pattern (always the goal) is newest, so the newest subgoal is worked on
+# first: depth-first planning without any explicit stack.
+module plan (strategy: means_ends)
+
+template Monkey: state, input {
+  location: str
+  on:       str          ## floor, or the thing it stands on
+  holding:  str          ## "" when empty-handed
+}
+
+template Thing: state, input {
+  name:     str
+  location: str
+  on:       str          ## floor | ceiling | held
+  inside:   str = ""     ## a chest, or ""
+  key (name)
+}
+
+template Chest: state, input { name: str; location: str; open: bool; key: str; key (name) }
+
+template Goal: state, input {
+  action: str            ## holds | walk | climb | floor | move | drop | open
+  object: str
+  to:     str = ""
+  key (action, object, to)
+}
+
+template Clock: state            { n: int }
+template Step: state, output     { n: int; text: str }
+template Done: state, output     { steps: int }
+template Stuck: state, output    { goal: str }
+
+rule start_clock
+  salience sense
+when
+  not Clock()
+then
+  assert Clock(n: 0) keep
+end
+
+## Whatever the monkey carries goes where the monkey goes.
+rule carried_things_follow
+  salience sense
+when
+  Monkey(location: here, holding: x)
+  t = Thing(name: x, location: != here)
+then
+  modify t(location: here)
+end
+
+# ---- holds(x) ------------------------------------------------------------------
+
+rule holds_satisfied
+  salience guard
+when
+  g = Goal(action: "holds", object: x)
+  Monkey(holding: x)
+then
+  retract g
+end
+
+rule holds_needs_empty_hands
+when
+  Goal(action: "holds", object: x)
+  Monkey(holding: h & != "" & != x)
+  not Goal(action: "drop", object: h)
+then
+  assert Goal(action: "drop", object: h) keep
+end
+
+rule holds_needs_open_chest
+when
+  Goal(action: "holds", object: x)
+  Thing(name: x, inside: c & != "")
+  Chest(name: c, open: false)
+  not Goal(action: "open", object: c)
+then
+  assert Goal(action: "open", object: c) keep
+end
+
+rule holds_walk_to_it
+when
+  Goal(action: "holds", object: x)
+  Thing(name: x, location: l, on: "floor")
+  Monkey(location: != l)
+  not Goal(action: "walk", object: l)
+then
+  assert Goal(action: "walk", object: l) keep
+end
+
+rule grab_from_floor
+when
+  g = Goal(action: "holds", object: x)
+  t = Thing(name: x, location: l, on: "floor", inside: c)
+  m = Monkey(location: l, on: "floor", holding: "")
+  ck = Clock(n: n)
+  any {
+    check c == ""
+  } or {
+    Chest(name: c, open: true)
+  }
+then
+  modify m(holding: x)
+  modify t(on: "held", inside: "")
+  modify ck(n: n + 1)
+  assert Step(n: n + 1, text: "grab the {x}") keep
+end
+
+## Something on the ceiling needs the ladder underneath it, and the monkey on the ladder.
+rule holds_needs_ladder_below
+when
+  Goal(action: "holds", object: x)
+  Thing(name: x, location: l, on: "ceiling")
+  Thing(name: "ladder", location: ll, on: lon)
+  check ll != l or lon != "floor"
+  not Goal(action: "move", object: "ladder", to: l)
+  not Monkey(on: "ladder")
+then
+  assert Goal(action: "move", object: "ladder", to: l) keep
+end
+
+rule holds_needs_climb
+when
+  Goal(action: "holds", object: x)
+  Thing(name: x, location: l, on: "ceiling")
+  Thing(name: "ladder", location: l, on: "floor")
+  Monkey(on: != "ladder")
+  not Goal(action: "climb", object: "ladder")
+then
+  assert Goal(action: "climb", object: "ladder") keep
+end
+
+rule grab_from_ceiling
+when
+  g = Goal(action: "holds", object: x)
+  t = Thing(name: x, location: l, on: "ceiling")
+  m = Monkey(location: l, on: "ladder", holding: "")
+  ck = Clock(n: n)
+then
+  modify m(holding: x)
+  modify t(on: "held")
+  modify ck(n: n + 1)
+  assert Step(n: n + 1, text: "grab the {x}") keep
+end
+
+# ---- walk(l) -------------------------------------------------------------------
+
+rule walk_satisfied
+  salience guard
+when
+  g = Goal(action: "walk", object: l)
+  Monkey(location: l)
+then
+  retract g
+end
+
+rule walk_needs_floor
+when
+  Goal(action: "walk", object: l)
+  Monkey(location: != l, on: != "floor")
+  not Goal(action: "floor")
+then
+  assert Goal(action: "floor", object: "") keep
+end
+
+rule walk
+when
+  g = Goal(action: "walk", object: l)
+  m = Monkey(location: != l, on: "floor")
+  ck = Clock(n: n)
+then
+  modify m(location: l)
+  modify ck(n: n + 1)
+  assert Step(n: n + 1, text: "walk to the {l}") keep
+end
+
+# ---- floor ---------------------------------------------------------------------
+
+rule floor_satisfied
+  salience guard
+when
+  g = Goal(action: "floor")
+  Monkey(on: "floor")
+then
+  retract g
+end
+
+rule jump_down
+when
+  g = Goal(action: "floor")
+  m = Monkey(on: != "floor")
+  ck = Clock(n: n)
+then
+  modify m(on: "floor")
+  modify ck(n: n + 1)
+  assert Step(n: n + 1, text: "jump down") keep
+end
+
+# ---- climb(x) ------------------------------------------------------------------
+
+rule climb_satisfied
+  salience guard
+when
+  g = Goal(action: "climb", object: x)
+  Monkey(on: x)
+then
+  retract g
+end
+
+rule climb_needs_drop
+when
+  Goal(action: "climb", object: x)
+  Monkey(holding: h & != "")
+  not Goal(action: "drop", object: h)
+then
+  assert Goal(action: "drop", object: h) keep
+end
+
+rule climb_walk_to_it
+when
+  Goal(action: "climb", object: x)
+  Thing(name: x, location: l, on: "floor")
+  Monkey(location: != l)
+  not Goal(action: "walk", object: l)
+then
+  assert Goal(action: "walk", object: l) keep
+end
+
+rule climb
+when
+  g = Goal(action: "climb", object: x)
+  Thing(name: x, location: l, on: "floor")
+  m = Monkey(location: l, on: "floor", holding: "")
+  ck = Clock(n: n)
+then
+  modify m(on: x)
+  modify ck(n: n + 1)
+  assert Step(n: n + 1, text: "climb onto the {x}") keep
+end
+
+# ---- move(x, l) ----------------------------------------------------------------
+
+rule move_satisfied
+  salience guard
+when
+  g = Goal(action: "move", object: x, to: l)
+  Thing(name: x, location: l, on: "floor")
+then
+  retract g
+end
+
+rule move_needs_holding
+when
+  Goal(action: "move", object: x, to: l)
+  Thing(name: x, on: != "held")
+  not Thing(name: x, location: l, on: "floor")
+  not Goal(action: "holds", object: x)
+then
+  assert Goal(action: "holds", object: x) keep
+end
+
+rule move_walk_there
+when
+  Goal(action: "move", object: x, to: l)
+  Monkey(holding: x, location: != l)
+  not Goal(action: "walk", object: l)
+then
+  assert Goal(action: "walk", object: l) keep
+end
+
+rule move_put_down
+when
+  g = Goal(action: "move", object: x, to: l)
+  m = Monkey(holding: x, location: l)
+  t = Thing(name: x)
+  ck = Clock(n: n)
+then
+  modify m(holding: "")
+  modify t(on: "floor", location: l)
+  modify ck(n: n + 1)
+  assert Step(n: n + 1, text: "put the {x} down") keep
+end
+
+# ---- drop(x) -------------------------------------------------------------------
+
+rule drop_satisfied
+  salience guard
+when
+  g = Goal(action: "drop", object: x)
+  Monkey(holding: != x)
+then
+  retract g
+end
+
+rule drop
+when
+  g = Goal(action: "drop", object: x)
+  m = Monkey(holding: x, location: l)
+  t = Thing(name: x)
+  ck = Clock(n: n)
+then
+  modify m(holding: "")
+  modify t(on: "floor", location: l)
+  modify ck(n: n + 1)
+  assert Step(n: n + 1, text: "drop the {x}") keep
+end
+
+# ---- open(c) -------------------------------------------------------------------
+
+rule open_satisfied
+  salience guard
+when
+  g = Goal(action: "open", object: c)
+  Chest(name: c, open: true)
+then
+  retract g
+end
+
+rule open_needs_key
+when
+  Goal(action: "open", object: c)
+  Chest(name: c, key: k, open: false)
+  Monkey(holding: != k)
+  not Goal(action: "holds", object: k)
+then
+  assert Goal(action: "holds", object: k) keep
+end
+
+rule open_walk_there
+when
+  Goal(action: "open", object: c)
+  Chest(name: c, key: k, location: l, open: false)
+  Monkey(holding: k, location: != l)
+  not Goal(action: "walk", object: l)
+then
+  assert Goal(action: "walk", object: l) keep
+end
+
+rule open_chest
+when
+  g = Goal(action: "open", object: c)
+  ch = Chest(name: c, key: k, location: l, open: false)
+  Monkey(holding: k, location: l, on: "floor")
+  ck = Clock(n: n)
+then
+  modify ch(open: true)
+  modify ck(n: n + 1)
+  assert Step(n: n + 1, text: "open the {c} with the {k}") keep
+end
+
+# ---- outcome -------------------------------------------------------------------
+
+rule done
+  salience cleanup
+when
+  Monkey(holding: "bananas")
+  not Goal()
+  Clock(n: n)
+  not Done()
+then
+  assert Done(steps: n) keep
+end
+
+## Nothing else can fire, yet goals remain: the plan is stuck.
+rule stuck
+  salience -200
+when
+  Goal(action: a, object: o)
+  not Stuck()
+  not Done()
+then
+  assert Stuck(goal: "{a} {o}") keep
+  halt "no applicable action"
+end

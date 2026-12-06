@@ -1,0 +1,63 @@
+use vocab.*
+use htn.*
+
+## Schemas that cannot be grounded are reported, and nothing is built from them.
+
+test "a variable no static pattern binds" {
+  given {
+    Static(fact: "place:A")
+    MethodSchema(id: "m:?B", task: "go:?B", static: ["place:?B"], subs: ["op:?C"])
+  }
+  run
+  expect BadSchema(schema: "m:?B", why: "not bound by any static pattern: C")
+  expect no Method(id: "m:A")
+}
+
+test "an id that does not mention a variable the method uses" {
+  given {
+    Static(fact: "place:A")
+    MethodSchema(id: "m", task: "go:?B", static: ["place:?B"])
+  }
+  run
+  expect BadSchema(schema: "m", why: "the id must mention: B")
+  expect no Method(id: "m")
+}
+
+test "an operator whose name leaves out an end of the leg" {
+  given {
+    Static(fact: "leg:bus:A:B:5:1:plain")
+    OperatorSchema(id: "bad", name: "?M", static: ["leg:?M:?A:?Z:?T:?F:plain"],
+                   pre: ["at:?A"], add: ["at:?Z"], cost: "?T")
+  }
+  run
+  expect BadSchema(schema: "bad", why: "the name must mention: A, Z")
+  expect no Operator(name: "bus")
+}
+
+test "a good schema alongside a bad one still grounds" {
+  given {
+    Static(fact: "place:A")
+    Static(fact: "place:B")
+    MethodSchema(id: "good:?B", task: "go:?B", static: ["place:?B"])
+    MethodSchema(id: "bad:?B", task: "go:?B", static: ["place:?B"], subs: ["x:?Q"])
+  }
+  run
+  expect Method(id: "good:A", task: "go:A")
+  expect Method(id: "good:B", task: "go:B")
+  expect no Method(id: "bad:A")
+  expect BadSchema(schema: "bad:?B")
+}
+
+test "a shared variable across two static patterns is a join" {
+  given {
+    Static(fact: "place:A")
+    Static(fact: "place:B")
+    Static(fact: "leg:bus:A:B:5:1:plain")
+    Static(fact: "leg:bus:A:Z:5:1:plain")
+    OperatorSchema(id: "joined", name: "j:?M:?A:?Z", static: ["leg:?M:?A:?Z:?T:?F:plain", "place:?A", "place:?Z"],
+                   pre: ["at:?A"], add: ["at:?Z"], cost: "?T", pay: "?F")
+  }
+  run
+  expect Operator(name: "j:bus:A:B", cost: 5, pay: 1)
+  expect no Operator(name: "j:bus:A:Z")
+}

@@ -1,0 +1,6 @@
+[project]
+name = "linda_client"
+
+[engine]
+focus = ["vocab", "master", "worker", "evaluator", "monitor"]
+budget = 100000

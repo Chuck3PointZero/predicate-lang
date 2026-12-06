@@ -1,0 +1,197 @@
+# A monitor: subscribe to a pattern with `event`, count the matching tuples (adding up
+# their last field), renew the lease while watching, and end the subscription once it
+# has seen `expect` matches. With renew: false it lets the lease run out instead, and
+# reports the expiry.
+module monitor (strategy: recency)
+use vocab.*
+
+template Watch: state, input {
+  pattern: list[tuple[str, str]]
+  expect:  int                                ## stop after this many matches
+  lease:   int                                ## milliseconds
+  renew:   bool = true
+}
+
+template Watching: state {
+  phase:    str                               ## subscribing | live | ending | over
+  sub:      str = ""
+  expires:  int = 0
+  renewing: bool = false
+  seen:     int = 0
+  total:    int = 0
+}
+
+fn last_int(f: list[tuple[str, str]]) -> int =
+  if len(f) > 0 and f[len(f) - 1].0 == "int" then int(f[len(f) - 1].1) else 0
+
+rule subscribe
+when
+  Role(name: "monitor")
+  Watch(pattern: p, lease: l)
+  not Watching()
+then
+  assert Watching(phase: "subscribing") keep
+  assert Op(tag: "watch", op: "event", fields: p, lease: l) keep
+end
+
+rule subscribed
+when
+  Role(name: "monitor")
+  r = Reply(tag: "watch", status: "ok", fields: f)
+  w = Watching(phase: "subscribing")
+then
+  retract r
+  modify w(phase: "live", sub: f[0].1, expires: int(f[1].1))
+end
+
+## A refused subscription (bad lease, key or space) ends the run instead of waiting forever.
+rule refused
+when
+  Role(name: "monitor")
+  Failed(tag: "watch", status: st)
+  w = Watching(phase: "subscribing")
+then
+  modify w(phase: "over")
+  assert Done(summary: "could not subscribe: " + st) keep
+end
+
+rule saw
+when
+  Role(name: "monitor")
+  e = Event(kind: "match", fields: f)
+  w = Watching(phase: in ["subscribing", "live"], seen: k, total: s)
+then
+  retract e
+  modify w(seen: k + 1, total: s + last_int(f))
+end
+
+rule enough
+when
+  Role(name: "monitor")
+  Watch(expect: n)
+  w = Watching(phase: "live", sub: sub, seen: k & >= n)
+then
+  modify w(phase: "ending")
+  assert Op(tag: "unwatch", op: "unevent", target: sub) keep
+end
+
+rule ended
+when
+  Role(name: "monitor")
+  r = Reply(tag: "unwatch", status: "ok")
+  w = Watching(phase: "ending", seen: k, total: s)
+then
+  retract r
+  modify w(phase: "over")
+  assert Done(summary: "saw " + str(k) + " match(es), total " + str(s)) keep
+end
+
+## Renew at half time, one renewal in flight at a time.
+rule renew
+when
+  Role(name: "monitor")
+  Tick(now: t)
+  Watch(lease: l, renew: true)
+  w = Watching(phase: "live", sub: sub, expires: e, renewing: false)
+  check e - t < l / 2
+then
+  modify w(renewing: true)
+  assert Op(tag: "renew", op: "renew", target: sub, lease: l) keep
+end
+
+rule renewed
+when
+  Role(name: "monitor")
+  r = Reply(tag: "renew", status: "ok", fields: f)
+  w = Watching(renewing: true)
+then
+  retract r
+  modify w(expires: int(f[0].1), renewing: false)
+end
+
+rule expired
+when
+  Role(name: "monitor")
+  e = Event(kind: "expired")
+  w = Watching(seen: k)
+then
+  retract e
+  modify w(phase: "over")
+  assert Done(summary: "lease expired after " + str(k) + " match(es)") keep
+end
+
+## Notifications that arrive after the monitor has stopped watching are dropped.
+rule late
+  salience cleanup
+when
+  Role(name: "monitor")
+  e = Event()
+  Watching(phase: in ["ending", "over"])
+then
+  retract e
+end
+
+test "a monitor subscribes, counts matches and unsubscribes" {
+  given {
+    Role(name: "monitor")
+    Watch(pattern: [("str", "result"), ("?int", ""), ("?int", "")], expect: 2, lease: 1000)
+  }
+  run
+  expect output Op(tag: "watch", op: "event", lease: 1000)
+  assert Reply(tag: "watch", status: "ok", fields: [("str", "monitor/7"), ("int", "5000")])
+  assert Event(sub: "monitor/7", kind: "match", fields: [("str", "result"), ("int", "1"), ("int", "4")])
+  run
+  expect Watching(phase: "live", sub: "monitor/7", seen: 1, total: 4)
+  assert Event(sub: "monitor/7", kind: "match", fields: [("str", "result"), ("int", "2"), ("int", "9")])
+  run
+  expect output Op(tag: "unwatch", op: "unevent", target: "monitor/7")
+  assert Reply(tag: "unwatch", status: "ok")
+  run
+  expect Done(summary: "saw 2 match(es), total 13")
+}
+
+test "a monitor renews its lease at half time" {
+  given {
+    Role(name: "monitor")
+    Watch(pattern: [("str", "x")], expect: 5, lease: 1000)
+  }
+  run
+  assert Reply(tag: "watch", status: "ok", fields: [("str", "monitor/1"), ("int", "1000")])
+  run
+  hook tick { Tick(now: 400) }
+  expect not fired monitor.renew
+  hook tick { Tick(now: 600) }
+  expect output Op(tag: "renew", op: "renew", target: "monitor/1", lease: 1000)
+  hook tick { Tick(now: 700) }
+  expect not fired monitor.renew
+  assert Reply(tag: "renew", status: "ok", fields: [("int", "1700")])
+  run
+  expect Watching(expires: 1700, renewing: false)
+}
+
+test "a refused subscription ends the run" {
+  given {
+    Role(name: "monitor")
+    Watch(pattern: [("str", "x")], expect: 5, lease: 1000)
+  }
+  run
+  assert Reply(tag: "watch", status: "error: this key may not use space 'alpha'")
+  run
+  expect Failed(tag: "watch")
+  expect Done(summary: "could not subscribe: error: this key may not use space 'alpha'")
+}
+
+test "without renewal the lease expires" {
+  given {
+    Role(name: "monitor")
+    Watch(pattern: [("str", "x")], expect: 5, lease: 1000, renew: false)
+  }
+  run
+  assert Reply(tag: "watch", status: "ok", fields: [("str", "monitor/1"), ("int", "1000")])
+  run
+  hook tick { Tick(now: 900) }
+  expect not fired monitor.renew
+  assert Event(sub: "monitor/1", kind: "expired")
+  run
+  expect Done(summary: "lease expired after 0 match(es)")
+}

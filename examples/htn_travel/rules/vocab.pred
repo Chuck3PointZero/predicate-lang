@@ -1,0 +1,136 @@
+## Vocabulary for an HTN planner whose world changes as the plan unfolds.
+##
+## The world is a set of facts (strings such as "at:HOME") and an amount of money. Operators have
+## preconditions on that world and change it; methods decompose a compound task into subtasks, and are
+## applicable only if the world at that point satisfies their preconditions. The subtasks of a method run
+## in order, each seeing the world the previous ones left behind.
+module vocab
+
+## --- the task library (content) ---
+
+## A primitive task. It needs every fact in `pre` and at least `pay` money; it removes `del`, adds `add`,
+## spends `pay` and receives `earn`.
+template Operator: state {
+  name: str
+  cost: int
+  pre:  list[str] = []
+  add:  list[str] = []
+  del:  list[str] = []
+  pay:  int = 0
+  earn: int = 0
+  key (name)
+}
+
+## One way to decompose the compound task `task` into the ordered subtasks `subs` (operators or
+## compound tasks), if every fact in `pre` holds when it is applied.
+template Method: state {
+  id:   str
+  task: str
+  cost: int = 0
+  pre:  list[str] = []
+  subs: list[str] = []
+  key (id)
+}
+
+## --- the request ---
+
+## Carry out `tasks`, in order, starting from this world.
+template Goal: state, input {
+  id:    str
+  tasks: list[str]
+  state: list[str]
+  money: int = 0
+  key (id)
+}
+
+## --- the search ---
+
+## A point in the search: the world (`state`, `money`) and the tasks still to do, reached at `cost`.
+## `sk` and `tk` are the same things as strings, for the key, and `head` is the first task. Costs are
+## improved in place until nothing is cheaper; `psk`/`ptk` is the predecessor on the cheapest known way
+## here and `step` what was done ("op:NAME", "method:ID", or "start"). `wk` is the world's facts alone,
+## without the money. A point is `dead` while another point with the same facts and tasks has at least as
+## much money at no greater cost: whatever can be done from the dead one can be done from the other, so
+## it is not expanded. (This holds because money only ever helps: it is only compared with what an
+## operator pays.)
+template Search: state, output {
+  goal:  str
+  sk:    str
+  wk:    str
+  tk:    str
+  head:  str
+  state: list[str]
+  money: int
+  tasks: list[str]
+  cost:  int
+  psk:   str
+  ptk:   str
+  step:  str
+  dead:  bool = false
+  key (goal, sk, tk)
+}
+
+## A way of reaching a search point that has not been looked at yet. Expanding a point only *proposes*
+## candidates, which carry their key as plain slot values; separate rules then compare them with the
+## points already known. That comparison is a join on slots, which the engine hashes, where looking a
+## point up by a key computed in the rule would scan every point.
+template Cand: state, output {
+  goal:  str
+  sk:    str
+  wk:    str
+  tk:    str
+  head:  str
+  state: list[str]
+  money: int
+  tasks: list[str]
+  cost:  int
+  psk:   str
+  ptk:   str
+  step:  str
+}
+
+template Started: state, output {
+  goal: str
+  key (goal)
+}
+
+## --- the answer ---
+
+## The cheapest finished search point of a goal, and then each point before it, back to the start.
+## `back` counts steps from the end.
+template OnPath: state, output {
+  goal: str
+  sk:   str
+  tk:   str
+  back: int
+}
+
+## What was done to reach the point `back` steps before the end. In descending `back` order these are
+## the steps of the plan, methods and operators alike.
+template Trace: state, output {
+  goal: str
+  back: int
+  step: str
+}
+
+## Total cost of the cheapest plan, and the world it ends in.
+template Plan: state, output {
+  goal:  str
+  cost:  int
+  state: list[str]
+  money: int
+}
+
+template Impossible: state, output {
+  goal: str
+}
+
+fn wkey(state: list[str]) -> str = join(state, ",")
+fn skey(state: list[str], money: int) -> str = join(state, ",") + "#" + str(money)
+fn tkey(tasks: list[str]) -> str = join(tasks, ">")
+fn first(xs: list[str]) -> str = if len(xs) > 0 then xs[0] else ""
+fn rest(xs: list[str]) -> list[str] = slice(xs, 1, len(xs))
+fn holds_all(state: list[str], pre: list[str]) -> bool = all(p in state for p in pre)
+## Remove the deletes, then add the adds: a fact that an operator both deletes and adds is there afterwards.
+fn apply(state: list[str], add: list[str], del: list[str]) -> list[str] =
+  let kept = [x for x in state if x not in del] in sorted(kept + [a for a in add if a not in kept])

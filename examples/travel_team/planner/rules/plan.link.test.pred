@@ -1,0 +1,137 @@
+use vocab.*
+
+test "the planner claims the task type and listens for results before anything else" {
+  given {
+    Holds(agent: "ann", cond: "at HOME")
+    Goal(id: "trip", agent: "ann", cond: "at STN")
+  }
+  run
+  expect output Op(tag: "claim-task", op: "claim")
+  expect output Op(tag: "result-1", op: "in")
+  expect output Op(tag: "watch-disruption", op: "event")
+}
+
+test "the next step is written once as a task" {
+  given {
+    Holds(agent: "ann", cond: "at HOME")
+    Goal(id: "trip", agent: "ann", cond: "at STN")
+  }
+  run
+  expect output Op(tag: "task-trip-1-1", op: "out",
+                   fields: [("str", "task"), ("str", "trip"), ("int", "1"), ("int", "1"),
+                            ("str", "bus_home_stn"), ("str", "board"), ("str", "bus")])
+  expect Posted(goal: "trip", seq: 1, epoch: 1, action: "board")
+  run
+  expect Posted(goal: "trip", seq: 1)
+}
+
+test "a result for the posted step advances the plan and the next step is written" {
+  given {
+    Holds(agent: "ann", cond: "at HOME")
+    Goal(id: "trip", agent: "ann", cond: "at STN")
+  }
+  run
+  assert Reply(tag: "result-1", status: "ok",
+               fields: [("str", "result"), ("str", "trip"), ("int", "1"), ("int", "1"), ("int", "1"), ("str", "w0")])
+  run
+  expect Done(goal: "trip", seq: 1)
+  expect output Op(tag: "task-trip-2-1", op: "out")
+  expect output Op(tag: "result-2", op: "in")
+  expect no Posted(goal: "trip", seq: 1)
+  expect no Reported(goal: "trip")
+}
+
+test "a failed result replans the trip and writes the new first step" {
+  given {
+    Holds(agent: "ann", cond: "at HOME")
+    Goal(id: "trip", agent: "ann", cond: "at STN")
+  }
+  run
+  assert Reply(tag: "result-1", status: "ok",
+               fields: [("str", "result"), ("str", "trip"), ("int", "1"), ("int", "1"), ("int", "0"), ("str", "w0")])
+  run
+  expect Unavailable(script: "bus_home_stn")
+  expect Epoch(root: "trip", n: 2)
+  expect output Op(tag: "task-trip-1-2", op: "out",
+                   fields: [("str", "task"), ("str", "trip"), ("int", "1"), ("int", "2"),
+                            ("str", "walk_home_stn"), ("str", "walk"), ("str", "to the station")])
+}
+
+test "a result for a step we are not waiting for is dropped and listening continues" {
+  given {
+    Holds(agent: "ann", cond: "at HOME")
+    Goal(id: "trip", agent: "ann", cond: "at STN")
+  }
+  run
+  assert Reply(tag: "result-1", status: "ok",
+               fields: [("str", "result"), ("str", "trip"), ("int", "7"), ("int", "1"), ("int", "1"), ("str", "w0")])
+  run
+  expect no Done(goal: "trip")
+  expect no Reported(goal: "trip")
+  expect Posted(goal: "trip", seq: 1)
+  expect output Op(tag: "result-2", op: "in")
+}
+
+test "a disruption does not interrupt a step a worker already holds" {
+  given {
+    Holds(agent: "ann", cond: "at HOME")
+    Goal(id: "trip", agent: "ann", cond: "at STN")
+  }
+  run
+  assert Event(sub: "s1", kind: "match", fields: [("str", "disruption"), ("str", "bus_home_stn")], seq: 1)
+  run
+  expect Unavailable(script: "bus_home_stn")
+  expect Flagged(root: "trip", epoch: 1)
+  expect Hold(root: "trip")
+  expect Epoch(root: "trip", n: 1)
+  expect output Op(tag: "withdraw-trip-1-1", op: "inp")
+  ## the answer is "none": a worker has the task, so the planner waits for its result
+  assert Reply(tag: "withdraw-trip-1-1", status: "none")
+  run
+  expect Epoch(root: "trip", n: 1)
+  expect Posted(goal: "trip", seq: 1)
+}
+
+test "a task taken back with inp frees the trip to replan" {
+  given {
+    Holds(agent: "ann", cond: "at HOME")
+    Goal(id: "trip", agent: "ann", cond: "at STN")
+  }
+  run
+  assert Event(sub: "s1", kind: "match", fields: [("str", "disruption"), ("str", "bus_home_stn")], seq: 1)
+  run
+  assert Reply(tag: "withdraw-trip-1-1", status: "ok",
+               fields: [("str", "task"), ("str", "trip"), ("int", "1"), ("int", "1"),
+                        ("str", "bus_home_stn"), ("str", "board"), ("str", "bus")])
+  run
+  expect Epoch(root: "trip", n: 2)
+  expect no Posted(goal: "trip", epoch: 1)
+  expect output Op(tag: "task-trip-1-2", op: "out")
+}
+
+test "a leg that has not started is not started once the trip is flagged" {
+  given {
+    Holds(agent: "ann", cond: "at HOME")
+    Holds(agent: "ann", cond: "has money")
+    Goal(id: "trip", agent: "ann", cond: "at APT_E")
+  }
+  run
+  ## complete the first leg (the bus), then announce a disruption on the second (the train)
+  assert Reply(tag: "result-1", status: "ok",
+               fields: [("str", "result"), ("str", "trip/at STN"), ("int", "1"), ("int", "1"), ("int", "1"), ("str", "w0")])
+  run
+  assert Event(sub: "s1", kind: "match", fields: [("str", "disruption"), ("str", "train_stn_aptE")], seq: 1)
+  run
+  expect Flagged(root: "trip", epoch: 1)
+}
+
+test "a server error is recorded, not ignored" {
+  given {
+    Holds(agent: "ann", cond: "at HOME")
+    Goal(id: "trip", agent: "ann", cond: "at STN")
+  }
+  run
+  assert Reply(tag: "claim-task", status: "error: tuple type task belongs to someone")
+  run
+  expect Failed(tag: "claim-task")
+}

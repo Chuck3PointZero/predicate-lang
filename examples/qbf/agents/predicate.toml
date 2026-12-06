@@ -1,0 +1,6 @@
+[project]
+name = "qbf_agents"
+
+[engine]
+focus = ["vocab", "load", "searcher", "checker", "coordinator"]
+budget = 10000000

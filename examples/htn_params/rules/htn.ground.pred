@@ -1,0 +1,195 @@
+## Task parameters: methods and operators with variables, grounded from static facts.
+##
+## This file joins module `htn` (the file stem before the first dot). The search rules in htn.pred are the
+## stateful HTN planner's, unchanged; they only ever see ground Operator and Method facts. What is new is
+## where those come from. A *schema* is a method or operator written once with variables (`?B`, `?A`):
+##
+##   MethodSchema(id: "reach_via:?M:?A:?Z:?B", task: "reach:?B", static: ["place:?B", "leg:?M:?A:?Z:?:?:?"],
+##                pre: ["at:?A"], subs: ["?M:?A:?Z", "reach:?B"])
+##
+## Its `static` patterns are matched against Static facts, facts that no operator changes (a leg exists, a place
+## exists). Every way of matching them all, consistently, gives one ground method, built by substituting the
+## variables. Matching goes one pattern at a time, carrying the bindings so far in a `Partial`.
+##
+## Everything here uses the term builtins `match` and `subst` (and `variables`, to check a schema before using it).
+use vocab.*
+
+## A fact that is true of the world and that no operator changes: "place:HOME", "leg:bus:HOME:STN:8:3:passok".
+template Static: state {
+  fact: str
+  key (fact)
+}
+
+## A method with variables. `id` must mention every variable the method uses, so that each instance gets
+## an id of its own.
+template MethodSchema: state {
+  id:     str
+  task:   str
+  static: list[str] = []
+  pre:    list[str] = []
+  subs:   list[str] = []
+  cost:   int = 0
+  key (id)
+}
+
+## An operator with variables. Its `name` is the pattern of the ground operators' names, so it must mention the
+## variables of its `pre`, `add` and `del` (the leg's two ends). `cost`, `pay` and `earn` are terms too; they
+## are read off the same static fact, so the name need not mention them, and if two matches gave one name different
+## costs the engine would report a key conflict ("?T", "5"): they are substituted and then
+## read as integers.
+template OperatorSchema: state {
+  id:     str
+  name:   str
+  static: list[str] = []
+  pre:    list[str] = []
+  add:    list[str] = []
+  del:    list[str] = []
+  cost:   str = "0"
+  pay:    str = "0"
+  earn:   str = "0"
+  key (id)
+}
+
+## The first `k` static patterns of a schema have been matched, with these bindings.
+template Partial: state, output {
+  schema: str
+  k:      int
+  b:      map[str, str]
+}
+
+## A schema that cannot be grounded, and why. Nothing is built from it.
+template BadSchema: state, output {
+  schema: str
+  why:    str
+}
+
+fn vars_of(terms: list[str]) -> list[str] = variables(join(terms, ":"))
+fn missing(wanted: list[str], have: list[str]) -> list[str] = [v for v in wanted if v not in have]
+fn subst_all(terms: list[str], b: map[str, str]) -> list[str] = [subst(t, b) for t in terms]
+
+## A method schema can be grounded when its static patterns bind every variable it uses and its id names them all.
+fn method_ok(id: str, task: str, static: list[str], pre: list[str], subs: list[str]) -> bool =
+  len(missing(vars_of([task] + pre + subs), vars_of(static))) == 0
+  and len(missing(vars_of([task] + pre + subs), variables(id))) == 0
+
+fn operator_ok(name: str, static: list[str], pre: list[str], add: list[str], del: list[str],
+               cost: str, pay: str, earn: str) -> bool =
+  len(missing(vars_of([name] + pre + add + del + [cost, pay, earn]), vars_of(static))) == 0
+  and len(missing(vars_of(pre + add + del), variables(name))) == 0
+
+# ---- say why a schema cannot be used -------------------------------------------------------------
+##
+## Nothing waits on these: a schema that fails `method_ok` / `operator_ok` is simply never started, and this
+## is how to find out why.
+
+## Every variable the method uses must be bound by a static pattern, and named in the id.
+rule method_schema_unbound
+  salience sense
+when
+  MethodSchema(id: s, task: t, static: st, pre: pre, subs: subs)
+  let used = vars_of([t] + pre + subs)
+  let lost = missing(used, vars_of(st))
+  check len(lost) > 0
+then
+  assert BadSchema(schema: s, why: "not bound by any static pattern: " + join(lost, ", "))
+end
+
+rule method_schema_id
+  salience sense
+when
+  MethodSchema(id: s, task: t, static: st, pre: pre, subs: subs)
+  let lost = missing(vars_of([t] + pre + subs), variables(s))
+  check len(lost) > 0
+then
+  assert BadSchema(schema: s, why: "the id must mention: " + join(lost, ", "))
+end
+
+rule operator_schema_unbound
+  salience sense
+when
+  OperatorSchema(id: s, name: nm, static: st, pre: pre, add: add, del: del, cost: c, pay: p, earn: e)
+  let used = vars_of([nm] + pre + add + del + [c, p, e])
+  let lost = missing(used, vars_of(st))
+  check len(lost) > 0
+then
+  assert BadSchema(schema: s, why: "not bound by any static pattern: " + join(lost, ", "))
+end
+
+rule operator_schema_name
+  salience sense
+when
+  OperatorSchema(id: s, name: nm, static: st, pre: pre, add: add, del: del, cost: c, pay: p, earn: e)
+  let lost = missing(vars_of(pre + add + del), variables(nm))
+  check len(lost) > 0
+then
+  assert BadSchema(schema: s, why: "the name must mention: " + join(lost, ", "))
+end
+
+# ---- match the static patterns one at a time -----------------------------------------------------
+
+rule begin_method
+  salience sense
+when
+  MethodSchema(id: s, task: t, static: st, pre: pre, subs: subs)
+  check method_ok(s, t, st, pre, subs)
+  not Partial(schema: s, k: 0)
+then
+  assert Partial(schema: s, k: 0, b: {}) keep
+end
+
+rule begin_operator
+  salience sense
+when
+  OperatorSchema(id: s, name: nm, static: st, pre: pre, add: add, del: del, cost: c, pay: p, earn: e)
+  check operator_ok(nm, st, pre, add, del, c, p, e)
+  not Partial(schema: s, k: 0)
+then
+  assert Partial(schema: s, k: 0, b: {}) keep
+end
+
+rule extend_method
+  salience sense
+when
+  Partial(schema: s, k: k, b: b)
+  MethodSchema(id: s, static: st)
+  check k < len(st)
+  Static(fact: f)
+  let b2 = match(st[k], f, b)
+then
+  assert Partial(schema: s, k: k + 1, b: b2) keep
+end
+
+rule extend_operator
+  salience sense
+when
+  Partial(schema: s, k: k, b: b)
+  OperatorSchema(id: s, static: st)
+  check k < len(st)
+  Static(fact: f)
+  let b2 = match(st[k], f, b)
+then
+  assert Partial(schema: s, k: k + 1, b: b2) keep
+end
+
+# ---- build the ground facts -----------------------------------------------------------------------
+
+rule ground_method
+  salience sense
+when
+  Partial(schema: s, k: k, b: b)
+  MethodSchema(id: s, task: t, static: st, pre: pre, subs: subs, cost: c)
+  check k == len(st)
+then
+  assert Method(id: subst(s, b), task: subst(t, b), cost: c, pre: subst_all(pre, b), subs: subst_all(subs, b)) keep
+end
+
+rule ground_operator
+  salience sense
+when
+  Partial(schema: s, k: k, b: b)
+  OperatorSchema(id: s, name: nm, static: st, pre: pre, add: add, del: del, cost: c, pay: p, earn: e)
+  check k == len(st)
+then
+  assert Operator(name: subst(nm, b), cost: int(subst(c, b)), pre: subst_all(pre, b), add: subst_all(add, b),
+                  del: subst_all(del, b), pay: int(subst(p, b)), earn: int(subst(e, b))) keep
+end

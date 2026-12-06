@@ -1,0 +1,61 @@
+use vocab.*
+use setup.{matrix}
+
+extern python "ext.geometry" {
+  fn brute_force_optimum(xy: list[list[int]]) -> int
+  fn mst_weight(m: list[list[int]], nodes: list[int]) -> int
+}
+
+## The .pred spanning tree (vocab.pred) agrees with the Python oracle (ext/geometry.py).
+test pred mst_weight {
+  spanning_tree_weight(matrix([[3, 40], [17, 2], [48, 9], [33, 31], [7, 22], [40, 46], [25, 18]]),
+                       [0, 1, 2, 3, 4, 5, 6])
+    == mst_weight(matrix([[3, 40], [17, 2], [48, 9], [33, 31], [7, 22], [40, 46], [25, 18]]),
+                  [0, 1, 2, 3, 4, 5, 6])
+  spanning_tree_weight(matrix([[0, 0], [9, 1], [4, 7], [8, 8], [1, 9]]), [1, 3, 4])
+    == mst_weight(matrix([[0, 0], [9, 1], [4, 7], [8, 8], [1, 9]]), [1, 3, 4])
+}
+
+test "a square: the optimum is the perimeter" {
+  given {
+    Problem(names: ["a", "b", "c", "d"], xy: [[0, 0], [10, 0], [10, 10], [0, 10]])
+  }
+  run
+  expect quiescent
+  expect Optimal(cost: 40, proved: true)
+  expect Optimal(tour: ["a", "b", "c", "d"])
+}
+
+test "nearest neighbour is fooled; 2-opt and branch and bound are not" {
+  given {
+    Problem(names: ["p0", "p1", "p2", "p3", "p4", "p5", "p6"],
+            xy: [[0, 0], [12, 1], [24, 0], [25, 14], [11, 16], [2, 13], [13, 8]])
+  }
+  run
+  expect quiescent
+  expect fired greedy.close_tour, improve.two_opt_step, exact.expand
+  expect Optimal(cost: == brute_force_optimum([[0, 0], [12, 1], [24, 0], [25, 14], [11, 16], [2, 13], [13, 8]]))
+}
+
+test "nine scattered cities match brute force" {
+  given {
+    Problem(names: ["c0", "c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8"],
+            xy: [[3, 40], [17, 2], [48, 9], [33, 31], [7, 22], [40, 46], [25, 18], [12, 35], [45, 27]])
+  }
+  run
+  expect quiescent
+  expect Optimal(proved: true,
+                 cost: == brute_force_optimum([[3, 40], [17, 2], [48, 9], [33, 31], [7, 22], [40, 46],
+                                            [25, 18], [12, 35], [45, 27]]))
+  expect no Partial()
+}
+
+test "two cities" {
+  given { Problem(names: ["x", "y"], xy: [[0, 0], [3, 4]]) }
+  run
+  expect Optimal(cost: 10, tour: ["x", "y"])
+}
+
+test pred matrix {
+  matrix([[0, 0], [3, 4]]) == [[0, 5], [5, 0]]
+}

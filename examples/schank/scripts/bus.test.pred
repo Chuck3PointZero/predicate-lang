@@ -1,0 +1,31 @@
+use vocab.*
+
+test "bus: the same machinery runs a second script" {
+  hook story { Observed(story: "b1", actor: "ann", action: "take", object: "bus") }
+  expect Instance(script: "bus", story: "b1", status: "active")
+  expect RoleBinding(story: "b1", role: "passenger", filler: "ann")
+  hook story { Observed(story: "b1", actor: "ann", action: "pay_fare", object: "fare") }
+  hook story { Observed(story: "b1", actor: "ann", action: "sit", object: "seat") }
+  expect verdict allow
+  expect Phase(story: "b1", scene: "riding")
+  hook story { Observed(story: "b1", actor: "ann", action: "get_off", object: "main st") }
+  expect Instance(story: "b1", status: "complete")
+  expect Concluded(story: "b1", cond: "passenger is at the destination")
+  expect no Deviation(story: "b1")
+  expect no Inferred(story: "b1")
+}
+
+test "bus: 'Ann took the bus and got off downtown' infers the ride" {
+  hook story { Observed(story: "b2", actor: "ann", action: "take", object: "bus") }
+  hook story { Observed(story: "b2", actor: "ann", action: "get_off", object: "downtown") }
+  expect Inferred(story: "b2", script: "bus", scene: "riding", action: "ride")
+  expect no Deviation(story: "b2")
+}
+
+test "bus: sitting down without paying the fare" {
+  hook story { Observed(story: "b3", actor: "ann", action: "board", object: "bus") }
+  hook story { Observed(story: "b3", actor: "ann", action: "sit", object: "seat") }
+  expect verdict warn rule "S2"
+  expect Deviation(story: "b3", script: "bus", kind: "missing_precondition", expected: "pay_fare")
+  expect not fired guard.unexpected_action
+}

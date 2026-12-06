@@ -1,0 +1,47 @@
+## Travel schemas: how to get from place to place, written once with variables.
+##
+## htn_travel needs a generated library of ground operators and methods, because a task such as `reach_CITY`
+## has no parameter. Here `reach:?B` is one task, its methods are written once, and the ground library is
+## built by matching these schemas against the network's static facts (see demo.pred).
+##
+## A leg is  leg:MODE:FROM:TO:MINUTES:FARE:KIND  where KIND is  plain,  passok (a day pass makes it free) or
+## passport (it cannot be taken without one). A leg counts only between two places that exist.
+module trip
+use vocab.*
+use htn.*
+
+## The two preparations. These are not legs.
+facts preparations @id(P3) {
+  Operator(name: "get_passport", cost: 30, pre: ["at:HOME"], add: ["has:passport"], pay: 10)
+  Operator(name: "buy_pass", cost: 2, add: ["has:pass"], pay: 12)
+}
+
+## What taking a leg does: needs you at its start, moves you to its end, pays its fare.
+facts leg_operators @id(P4) {
+  OperatorSchema(id: "op_plain", name: "?M:?A:?Z", static: ["leg:?M:?A:?Z:?T:?F:plain", "place:?A", "place:?Z"],
+                 pre: ["at:?A"], add: ["at:?Z"], del: ["at:?A"], cost: "?T", pay: "?F")
+  OperatorSchema(id: "op_passok", name: "?M:?A:?Z", static: ["leg:?M:?A:?Z:?T:?F:passok", "place:?A", "place:?Z"],
+                 pre: ["at:?A"], add: ["at:?Z"], del: ["at:?A"], cost: "?T", pay: "?F")
+  OperatorSchema(id: "op_pass", name: "?M:?A:?Z:pass", static: ["leg:?M:?A:?Z:?T:?F:passok", "place:?A", "place:?Z"],
+                 pre: ["at:?A", "has:pass"], add: ["at:?Z"], del: ["at:?A"], cost: "?T")
+  OperatorSchema(id: "op_passport", name: "?M:?A:?Z", static: ["leg:?M:?A:?Z:?T:?F:passport", "place:?A", "place:?Z"],
+                 pre: ["at:?A", "has:passport"], add: ["at:?Z"], del: ["at:?A"], cost: "?T", pay: "?F")
+}
+
+## To reach B: be there already, or take some leg from where you are and then reach B.
+facts travelling @id(P5) {
+  MethodSchema(id: "reach_here:?B", task: "reach:?B", static: ["place:?B"], pre: ["at:?B"])
+  MethodSchema(id: "reach_via:?M:?A:?Z:?B", task: "reach:?B", static: ["place:?B", "leg:?M:?A:?Z:?:?:?"],
+               pre: ["at:?A"], subs: ["?M:?A:?Z", "reach:?B"])
+  MethodSchema(id: "reach_via_pass:?M:?A:?Z:?B", task: "reach:?B",
+               static: ["place:?B", "leg:?M:?A:?Z:?:?:passok"],
+               pre: ["at:?A"], subs: ["?M:?A:?Z:pass", "reach:?B"])
+}
+
+## A trip is the optional preparations, then the travelling.
+facts trips @id(P6) {
+  MethodSchema(id: "trip_plain:?B", task: "trip:?B", static: ["place:?B"], subs: ["reach:?B"])
+  MethodSchema(id: "trip_passport:?B", task: "trip:?B", static: ["place:?B"], subs: ["get_passport", "reach:?B"])
+  MethodSchema(id: "trip_pass:?B", task: "trip:?B", static: ["place:?B"], subs: ["buy_pass", "reach:?B"])
+  MethodSchema(id: "trip_both:?B", task: "trip:?B", static: ["place:?B"], subs: ["get_passport", "buy_pass", "reach:?B"])
+}

@@ -1,0 +1,34 @@
+# rules/vocab.pred
+module vocab
+
+const PROTECTED_BRANCH:  str   = "main"                                          @src("AGENTS.md:7")
+const BRANCH_RE:         regex = re"agent/(?P<role>[a-z-]+)/(?P<topic>[a-z0-9-]+)" @src("AGENTS.md:7")
+const GENERATED_DIR:     path  = "generated/"                                    @src("AGENTS.md:8")
+const SCHEMA_GLOB:       glob  = g"api/schema/*.proto"                           @src("AGENTS.md:9")
+const API_VERSION_FILE:  path  = "api/schema/version.txt"                        @src("AGENTS.md:10")
+const CODEGEN_CMD:       str   = "make codegen"                                  @src("AGENTS.md:10")
+const MAX_CHANGED_LINES: int   = 400                                             @src("AGENTS.md:11")
+const MAX_SUBJECT:       int   = 72                                              @src("AGENTS.md:12")
+
+## --- ownership (state) ---
+template Owns: state     { role: str; prefix: path; exclusive: bool = false }
+template Approves: state { role: str; prefix: path }
+
+## --- events asserted by the host (input) ---
+template ToolCallProposed: event, input { agent: str; tool: str; args: map[str, str] }
+template ProposedEdit: event            { agent: str; path: path; via: str }
+template ProposedCommit: event, input {
+  agent: str; branch: str; subject: str; body: str
+  files: list[path]; changed_lines: int; tree: str
+}
+template FileEdited: event, input    { agent: str; path: path }
+template CommandResult: event, input { agent: str; cmd: str; ok: bool }
+template TestRun: event, input       { agent: str; selected: list[str]; failed: list[str] }
+template TestFailed: event           { agent: str; test: str }
+
+## --- control (state) ---
+template Phase: state { proc: str; step: str; subject: str; key (proc, subject) }
+
+## --- facts exchanged with the outside ---
+template ReviewRequest: state, input, output { subject: str; by: str; role: str; why: str; key (subject, role) }
+template Approval: state, input, output      { subject: str; by: str; role: str }

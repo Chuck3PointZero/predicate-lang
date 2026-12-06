@@ -1,0 +1,34 @@
+## Conclusions: gap-filling inference, entry conditions, and results.
+## Every assertion here is logically supported, so truth maintenance revises it.
+module decide (strategy: specificity)
+use vocab.*
+
+## "He ordered lobster. He paid the check and left." -> he ate.
+## Each skipped scene before the latest stated scene is inferred from the script.
+rule infer_skipped_scene @id(S7) @src("Schank & Abelson 1977, ch. 3: default inference")
+when
+  Instance(script: sc, story: s)
+  Occurred(story: s, script: sc, scene: later, order: k)
+  not Occurred(story: s, script: sc, order: > k)
+  Scene(script: sc, name: n, order: < k, main_action: m, main_role: r)
+  not Occurred(story: s, script: sc, scene: n)
+then
+  assert Inferred(story: s, script: sc, scene: n, action: m, role: r, evidence_scene: later,
+                  because: "scene '{later}' is stated and '{n}' precedes it in {sc}")
+end
+
+rule assume_entry_conditions @id(S8)
+when
+  Instance(script: sc, story: s)
+  EntryCond(script: sc, cond: c)
+then
+  assert Assumed(story: s, script: sc, cond: c)
+end
+
+rule conclude_results @id(S8)
+when
+  Instance(script: sc, story: s, status: "complete")
+  Result(script: sc, cond: c)
+then
+  assert Concluded(story: s, script: sc, cond: c)
+end

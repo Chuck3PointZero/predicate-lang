@@ -1,0 +1,58 @@
+# How an agent talks to the Linda space through its host (the client protocol of
+# docs/linda.md §7): rules assert Op facts; answers come back as Reply facts, and tuples
+# from `event` subscriptions (rd semantics) as Event facts.
+module vocab
+
+template Role: state, input { name: str }                 ## machine | coordinator
+template Me: state, input { name: str }
+template Started: state { role: str }
+
+template Op: state, output {
+  tag:      str
+  op:       str
+  fields:   list[tuple[str, str]] = []
+  lease:    int = 0
+  existing: bool = true
+}
+
+template Reply: state, input { tag: str; status: str; fields: list[tuple[str, str]] = [] }
+template Event: state, input { sub: str; kind: str; fields: list[tuple[str, str]] = []; seq: int = 0 }
+template Failed: state, output { what: str }
+template Trace: state, output { event: str; detail: str = "" }   ## metrics for the host
+
+const FOREVER: int = 600000
+
+fn s_f(s: str) -> tuple[str, str] = ("str", s)
+fn i_f(n: int) -> tuple[str, str] = ("int", str(n))
+fn any_s() -> tuple[str, str] = ("?str", "")
+fn any_i() -> tuple[str, str] = ("?int", "")
+fn head(f: list[tuple[str, str]]) -> str = if len(f) > 0 then f[0].1 else ""
+fn int_at(f: list[tuple[str, str]], i: int) -> int = int(f[i].1)
+
+rule replied_ok
+  salience cleanup
+when
+  r = Reply(status: "ok")
+then
+  retract r
+end
+
+## `none` answers are part of the protocol (a lost race for the token); rules that care
+## match them first. Anything else that is not "ok" is a failure.
+rule replied_none
+  salience cleanup
+when
+  r = Reply(status: "none")
+then
+  retract r
+end
+
+rule replied_error
+  salience guard
+when
+  r = Reply(tag: t, status: s)
+  check s != "ok" and s != "none"
+then
+  retract r
+  assert Failed(what: t + ": " + s) keep
+end

@@ -1,0 +1,37 @@
+## SHOP3's sort-by tests (shop3/tests/sort-by-tests.lisp, plan-num-limit-tests.lisp). The two
+## domains differ only in the comparator of the method's :sort-by precondition:
+##
+## (:method (sorting) (:sort-by ?v (alt ?x ?v))      (!choose-alt ?x))    ; domain sort-by
+## (:method (sorting) (:sort-by ?v #'> (alt ?x ?v))  (!choose-alt ?x))    ; domain sort-by-highest
+## (:op (!choose-alt ?x) :add ((chosen ?x)))
+##
+## The sort key becomes part of the binding's rank, ties broken by binding order. The key must be
+## a number here (rank holds floats); SHOP3 accepts any Lisp comparator (a gap, see README).
+module derive
+use vocab.*
+
+rule sortby_up
+when
+  Head(plan: p, domain: "sort_by", task: t, name: "sorting")
+  Holds(plan: p, pred: "alt", n: 1, a0: x, val: v, seq: q, deleted: none)
+then
+  assert Option(plan: p, task: t, group: "{t}/sorting", brank: [1.0, v, fl(q)],
+                subs: seq_subs([("!choose-alt", [x], [])]))
+end
+
+rule sortby_down
+when
+  Head(plan: p, domain: "sort_by_highest", task: t, name: "sorting")
+  Holds(plan: p, pred: "alt", n: 1, a0: x, val: v, seq: q, deleted: none)
+then
+  assert Option(plan: p, task: t, group: "{t}/sorting", brank: [1.0, 0.0 - v, fl(q)],
+                subs: seq_subs([("!choose-alt", [x], [])]))
+end
+
+rule sortby_choose_alt
+when
+  Head(plan: p, task: t, name: "!choose-alt", args: xs, nums: ns)
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [0.0], kind: "op",
+                oname: "!choose-alt", oargs: xs, onums: ns, adds: [("chosen", [xs[0]], none)])
+end

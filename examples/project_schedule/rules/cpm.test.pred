@@ -1,0 +1,83 @@
+test "a chain is entirely critical" {
+  given {
+    ProjectStart(date: "2026-11-06")
+    Task(name: "a", duration: 3)
+    Task(name: "b", duration: 2)
+    Task(name: "c", duration: 4)
+    Dep(task: "b", needs: "a")
+    Dep(task: "c", needs: "b")
+  }
+  run
+  expect quiescent
+  expect ProjectEnd(finish: 9)
+  expect Plan(task: "a", es: 0, ef: 3, slack: 0, critical: true)
+  expect Plan(task: "b", es: 3, ef: 5, slack: 0)
+  expect Plan(task: "c", es: 5, ef: 9, slack: 0)
+  expect CriticalPath(tasks: ["a", "b", "c"])
+}
+
+test "a diamond has one slack branch" {
+  given {
+    ProjectStart(date: "2026-11-02")
+    Task(name: "a", duration: 2)
+    Task(name: "b", duration: 5)
+    Task(name: "c", duration: 1)
+    Task(name: "d", duration: 3)
+    Dep(task: "b", needs: "a")
+    Dep(task: "c", needs: "a")
+    Dep(task: "d", needs: "b")
+    Dep(task: "d", needs: "c")
+  }
+  run
+  expect ProjectEnd(finish: 10)
+  expect Plan(task: "c", es: 2, ef: 3, ls: 6, lf: 7, slack: 4, critical: false)
+  expect Plan(task: "d", es: 7, ef: 10, critical: true)
+  expect CriticalPath(tasks: ["a", "b", "d"])
+  expect fired cpm.pull_latest, cpm.push_earliest
+}
+
+test "dates skip weekends and holidays" {
+  given {
+    ProjectStart(date: "2026-11-06", holidays: ["2026-11-10"])
+    Task(name: "a", duration: 3)
+  }
+  run
+  expect Plan(task: "a", start_date: "2026-11-06", end_date: "2026-11-12")
+  expect ProjectEnd(date: "2026-11-12")
+}
+
+test "a dependency cycle is reported, not scheduled" {
+  given {
+    ProjectStart(date: "2026-11-02")
+    Task(name: "x", duration: 1)
+    Task(name: "y", duration: 1)
+    Task(name: "z", duration: 2)
+    Dep(task: "x", needs: "y")
+    Dep(task: "y", needs: "x")
+  }
+  run
+  expect quiescent
+  expect Scheduled(task: "z", start: 0, finish: 2)
+  expect Unschedulable(task: "x", reason: "on or behind a dependency cycle")
+  expect Unschedulable(task: "y")
+  expect no ProjectEnd()
+}
+
+test "an unknown prerequisite blocks only its task" {
+  given {
+    ProjectStart(date: "2026-11-02")
+    Task(name: "x", duration: 1)
+    Dep(task: "x", needs: "ghost")
+  }
+  run
+  expect Unschedulable(task: "x", reason: "needs unknown task ghost")
+  expect not fired cpm.on_a_cycle
+}
+
+test pred add_workdays {
+  add_workdays("2026-11-06", 0, []) == "2026-11-06"
+  add_workdays("2026-11-06", 1, []) == "2026-11-09"
+  add_workdays("2026-11-07", 0, []) == "2026-11-09"
+  add_workdays("2026-11-25", 1, ["2026-11-26", "2026-11-27"]) == "2026-11-30"
+  weekday("2026-11-06") == "Friday"
+}

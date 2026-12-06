@@ -1,0 +1,6 @@
+[project]
+name = "travel_team_planner"
+
+[engine]
+focus = ["plan"]
+budget = 200000

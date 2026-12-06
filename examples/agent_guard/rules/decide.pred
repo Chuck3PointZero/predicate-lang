@@ -1,0 +1,76 @@
+# rules/decide.pred
+module decide (strategy: specificity)
+use vocab.*
+use guard.{touches}
+
+extern python "ext.text" {
+  pred p_subject_imperative(subject: str)          ## heuristic; known to be imperfect
+}
+
+fn   any_under(files: list[path], pre: path) -> bool = any(f under pre for f in files)
+pred p_diff_small(n: int) = n <= MAX_CHANGED_LINES                       @src("AGENTS.md:11")
+
+rule codegen_obligation @id(R3b) @src("AGENTS.md:10")
+  salience obligation
+when
+  FileEdited(path: p & matches SCHEMA_GLOB)
+then
+  assert Obligation(do: "codegen", subject: "api-clients", because: "AGENTS.md:10, after editing {p}") keep
+end
+
+rule codegen_done @id(R3b) @src("AGENTS.md:10")
+  salience obligation
+when
+  o = Obligation(do: "codegen")
+  CommandResult(cmd: CODEGEN_CMD, ok: true)
+then
+  retract o
+end
+
+rule schema_needs_review @id(R3d) @src("AGENTS.md:4,9")
+  salience obligation
+when
+  c = ProposedCommit(files: files, tree: k)
+  Approves(role: r, prefix: pre)
+  check any_under(files, pre)
+  not Approval(subject: k, role: r)
+then
+  assert RequireReview(event: c, role: r, why: "change under {pre} needs {r} approval")
+  assert ReviewRequest(subject: k, by: c.agent, role: r, why: "change under {pre}") keep
+end
+
+rule review_request_closed @src("std")
+  salience cleanup
+when
+  q = ReviewRequest(subject: k, role: r)
+  Approval(subject: k, role: r)
+then
+  retract q
+end
+
+rule pr_size @id(R4) @src("AGENTS.md:11")
+  salience advice
+when
+  c = ProposedCommit(changed_lines: n)
+  check not p_diff_small(n)
+then
+  assert Warn(event: c, rule: "R4", why: "{n} changed lines > {MAX_CHANGED_LINES}; split it")
+end
+
+rule subject_len @id(R5a) @src("AGENTS.md:12")
+  salience advice
+when
+  c = ProposedCommit(subject: s)
+  check len(s) >= MAX_SUBJECT
+then
+  assert Warn(event: c, rule: "R5a", why: "subject must be under {MAX_SUBJECT} characters")
+end
+
+rule subject_imperative @id(R5b) @src("AGENTS.md:12")
+  salience advice
+when
+  c = ProposedCommit(subject: s)
+  check not p_subject_imperative(s)
+then
+  assert Warn(event: c, rule: "R5b", why: "subject should be imperative (heuristic check)")
+end

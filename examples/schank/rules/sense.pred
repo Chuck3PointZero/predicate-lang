@@ -1,0 +1,61 @@
+## Script application: activate scripts from headers, pick tracks, place actions in scenes,
+## and bind roles and props.
+module sense (strategy: breadth)
+use vocab.*
+
+rule activate_script @id(S1) @src("Schank & Abelson 1977, ch. 3: headers")
+  salience sense
+when
+  e = Observed(story: s, actor: x, action: a, object: o)
+  Header(script: sc, action: a, object: o)
+  sd = Script(name: sc)
+  Scene(script: sc, name: == sd.first_scene, order: k)
+  not Instance(script: sc, story: s)
+then
+  assert Instance(script: sc, story: s, track: sd.default_track) keep
+  assert Phase(script: sc, story: s, scene: sd.first_scene, order: k) keep
+  assert RoleBinding(story: s, script: sc, role: sd.main_role, filler: x) keep
+end
+
+rule select_track @id(S1t) @src("Schank & Abelson 1977, ch. 3: tracks")
+  salience sense
+when
+  e    = Observed(story: s, action: a)
+  inst = Instance(script: sc, story: s, track: t, status: "active")
+  TrackCue(script: sc, action: a, track: nt & != t)
+then
+  modify inst(track: nt)
+end
+
+rule record_action @id(S1r)
+  salience sense
+when
+  e = Observed(story: s, actor: x, action: a, object: o)
+  Instance(script: sc, story: s, track: t, status: "active")
+  SceneAction(script: sc, action: a, scene: n, track: in [ANY_TRACK, t])
+  Scene(script: sc, name: n, order: k)
+then
+  assert Occurred(story: s, script: sc, scene: n, order: k, action: a, actor: x, object: o) keep
+end
+
+rule bind_role @id(S1b)
+  salience sense
+when
+  e = Observed(story: s, actor: x, action: a)
+  Instance(script: sc, story: s, track: t, status: "active")
+  SceneAction(script: sc, action: a, actor_role: r, track: in [ANY_TRACK, t])
+  not RoleBinding(story: s, script: sc, role: r)
+then
+  assert RoleBinding(story: s, script: sc, role: r, filler: x) keep
+end
+
+rule bind_prop @id(S1b)
+  salience sense
+when
+  e = Observed(story: s, action: a, object: o & != "")
+  Instance(script: sc, story: s, track: t, status: "active")
+  SceneAction(script: sc, action: a, prop: p & != "", track: in [ANY_TRACK, t])
+  not PropBinding(story: s, script: sc, prop: p)
+then
+  assert PropBinding(story: s, script: sc, prop: p, filler: o) keep
+end

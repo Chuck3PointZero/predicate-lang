@@ -1,0 +1,80 @@
+# The master of a bag of tasks: out one ("task", i, x) per job, take one ("result", i, y)
+# per job, then out one stop task per worker. Workers square x; the master adds up the
+# squares.
+module master (strategy: recency)
+use vocab.*
+
+template Job: state, input        { tasks: int; workers: int }
+template Collected: state         { count: int; total: int }
+
+rule hand_out
+when
+  Role(name: "master")
+  Job(tasks: n)
+  not Collected()
+then
+  assert Collected(count: 0, total: 0) keep
+  for i in range(n) {
+    assert Op(tag: "task-" + str(i), op: "out", fields: [str_f("task"), int_f(i), int_f(i + 1)]) keep
+  }
+  for i in range(n) {
+    assert Op(tag: "collect-" + str(i), op: "in", fields: [str_f("result"), any_int(), any_int()]) keep
+  }
+end
+
+rule acknowledged
+when
+  Role(name: "master")
+  r = Reply(tag: t, status: "ok")
+  check starts_with(t, "task-") or starts_with(t, "stop-")
+then
+  retract r
+end
+
+rule collect
+when
+  Role(name: "master")
+  r = Reply(tag: t, status: "ok", fields: f)
+  check starts_with(t, "collect-")
+  c = Collected(count: k, total: s)
+then
+  retract r
+  modify c(count: k + 1, total: s + int_at(f, 2))
+end
+
+rule finish
+when
+  Role(name: "master")
+  Job(tasks: n, workers: w)
+  Collected(count: n, total: s)
+  not Done()
+then
+  for i in range(w) {
+    assert Op(tag: "stop-" + str(i), op: "out", fields: [str_f("task"), int_f(-1), int_f(0)]) keep
+  }
+  assert Done(summary: "sum of squares of 1.." + str(n) + " = " + str(s)) keep
+end
+
+test "the master hands out tasks and asks for results" {
+  given {
+    Role(name: "master")
+    Job(tasks: 3, workers: 2)
+  }
+  run
+  expect output Op(tag: "task-0", op: "out", fields: [("str", "task"), ("int", "0"), ("int", "1")])
+  expect output Op(tag: "task-2", op: "out")
+  expect output Op(tag: "collect-1", op: "in", fields: [("str", "result"), ("?int", ""), ("?int", "")])
+}
+
+test "the master adds up results and stops the workers" {
+  given {
+    Role(name: "master")
+    Job(tasks: 2, workers: 2)
+    Collected(count: 0, total: 0)
+  }
+  assert Reply(tag: "collect-0", status: "ok", fields: [("str", "result"), ("int", "0"), ("int", "1")])
+  assert Reply(tag: "collect-1", status: "ok", fields: [("str", "result"), ("int", "1"), ("int", "4")])
+  run
+  expect Done(summary: "sum of squares of 1..2 = 5")
+  expect output Op(tag: "stop-1", op: "out", fields: [("str", "task"), ("int", "-1"), ("int", "0")])
+}

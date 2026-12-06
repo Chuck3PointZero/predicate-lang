@@ -1,0 +1,136 @@
+use vocab.*
+
+test "the cheapest method is chosen: by car, 5 + 220 + 5" {
+  given {
+    Holds(cond: "has car")
+    Holds(cond: "has money")
+    Holds(cond: "rail running")
+    Holds(cond: "buses running")
+    Goal(id: "g", task: "business_trip")
+  }
+  run
+  expect Cost(task: "business_trip", cost: 230, via: "by_car")
+  expect PlanStep(goal: "g", path: "1.101", op: "drive_to_berlin")
+  expect PlanStep(goal: "g", path: "1.102", op: "check_in_hotel")
+  expect no PlanStep(goal: "g", op: "take_rail")
+}
+
+test "without a car the railway wins: 60 + 180 + 5" {
+  given {
+    Holds(cond: "has money")
+    Holds(cond: "rail running")
+    Holds(cond: "buses running")
+    Goal(id: "g", task: "business_trip")
+  }
+  run
+  expect Unmet(target: "by_car", cond: "has car")
+  expect Cost(task: "business_trip", cost: 245, via: "by_rail")
+}
+
+test "a method with several subtasks costs their sum, and a nested choice is made inside it" {
+  given {
+    Holds(cond: "has money")
+    Holds(cond: "buses running")
+    Goal(id: "g", task: "business_trip")
+  }
+  run
+  ## by air: ticket 120 + reach the airport 28 (bus 8 + train 20, beating the taxi at 35 and walking at 32)
+  ## + flight 90 + hotel transfer 25 + check in 5 = 268
+  expect Cost(task: "reach_airport", cost: 28, via: "bus_and_train")
+  expect Cost(task: "business_trip", cost: 268, via: "by_air")
+  expect PlanStep(goal: "g", path: "1.101", op: "buy_air_ticket")
+  expect PlanStep(goal: "g", path: "1.102.101", op: "bus_to_station")
+  expect PlanStep(goal: "g", path: "1.102.102", op: "train_to_airport")
+  expect PlanStep(goal: "g", path: "1.103", op: "take_flight")
+  expect PlanStep(goal: "g", path: "1.104", op: "reach_hotel")
+  expect PlanStep(goal: "g", path: "1.105", op: "check_in_hotel")
+}
+
+test "when the bus is out, the nested choice changes and so does the total" {
+  given {
+    Holds(cond: "has money")
+    Goal(id: "g", task: "business_trip")
+  }
+  run
+  ## walking to the station (12) beats the taxi (35): 120 + 32 + 90 + 25 + 5 = 272
+  expect Cost(task: "reach_airport", cost: 32, via: "walk_and_train")
+  expect Cost(task: "business_trip", cost: 272, via: "by_air")
+  expect PlanStep(goal: "g", path: "1.102.101", op: "walk_to_station")
+  expect no PlanStep(goal: "g", op: "bus_to_station")
+}
+
+test "the plan in path order is the plan in execution order" {
+  given {
+    Holds(cond: "has money")
+    Holds(cond: "buses running")
+    Goal(id: "g", task: "business_trip")
+  }
+  run
+  expect Node(goal: "g", path: "1", task: "business_trip", via: "by_air")
+  expect Node(goal: "g", path: "1.102", task: "reach_airport", via: "bus_and_train")
+  expect Node(goal: "g", path: "1.102.101", task: "bus_to_station", via: "")
+}
+
+test "a task nobody can carry out is reported" {
+  given {
+    Holds(cond: "rail running")
+    Holds(cond: "buses running")
+    Goal(id: "g", task: "business_trip")
+  }
+  run
+  ## no car, and every other method starts by buying a ticket, which needs money
+  expect Impossible(goal: "g", task: "business_trip")
+  expect no Cost(task: "business_trip")
+  expect no Node(goal: "g")
+}
+
+test "an operator whose precondition fails makes its method unusable, not just worse" {
+  given {
+    Holds(cond: "has money")
+    Goal(id: "g", task: "reach_airport")
+  }
+  run
+  expect no Cost(task: "bus_to_station")
+  expect no Prefix(method: "bus_and_train", k: 2)
+  expect Cost(task: "reach_airport", cost: 32, via: "walk_and_train")
+}
+
+test "a world change that opens a cheaper method replaces the plan" {
+  given {
+    Holds(cond: "has money")
+    Holds(cond: "rail running")
+    Goal(id: "g", task: "business_trip")
+  }
+  run
+  expect Cost(task: "business_trip", cost: 245, via: "by_rail")
+  expect PlanStep(goal: "g", op: "take_rail")
+  assert Holds(cond: "has car")
+  run
+  expect Cost(task: "business_trip", cost: 230, via: "by_car")
+  expect PlanStep(goal: "g", op: "drive_to_berlin")
+  expect no PlanStep(goal: "g", op: "take_rail")
+  expect no Node(goal: "g", task: "buy_rail_ticket")
+}
+
+test "goals are planned independently" {
+  given {
+    Holds(cond: "has money")
+    Holds(cond: "buses running")
+    Goal(id: "a", task: "business_trip")
+    Goal(id: "b", task: "reach_airport")
+  }
+  run
+  expect PlanStep(goal: "a", path: "1.102.101", op: "bus_to_station")
+  expect PlanStep(goal: "b", path: "1.101", op: "bus_to_station")
+  expect PlanStep(goal: "b", path: "1.102", op: "train_to_airport")
+}
+
+test "a primitive task is a plan of one step" {
+  given {
+    Holds(cond: "buses running")
+    Goal(id: "g", task: "bus_to_station")
+  }
+  run
+  expect PlanStep(goal: "g", path: "1", op: "bus_to_station")
+  expect Cost(task: "bus_to_station", cost: 8, via: "")
+}

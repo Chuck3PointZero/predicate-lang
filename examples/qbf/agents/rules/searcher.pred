@@ -1,0 +1,718 @@
+# A searcher: game-tree search for a QBF (QDLL) that learns clauses and cubes and proves
+# its answer.
+#
+# Decisions follow the prefix: only variables of the *frontier* (the outermost block with
+# an unassigned variable) are decided, and propagation is restricted to the frontier
+# too. So the trail is always prefix-ordered, and that keeps the QBF rules simple:
+#   a clause is falsified when it has no true literal and every existential literal is
+#     false (its unassigned universals are inner to all its existentials: reducible);
+#   a clause forces an existential literal of the frontier when every other existential
+#     literal is false;
+#   dually, a cube hits when it has no false literal and every universal literal is true,
+#     and forces a universal literal of the frontier (to its false value) when every other
+#     universal literal is true.
+#
+# Every node returns a certificate. A FALSE node returns a clause false under its
+# assignment, a TRUE node a cube true under it, and the certificate climbs back
+# up the levels (`climb`) by Q-resolution / consensus with the reasons of that level's
+# propagated literals, then by the decision variable's rule:
+#   certificate does not mention the decision variable: the node is decided without
+#     trying its other value (backjump);
+#   clause, existential decision, first value: publish it as a lemma, try the other value;
+#     second value: resolve with the first-value clause;
+#   cube, universal decision: the same with consensus;
+#   (a clause and a universal decision, or a cube and an existential one, never reach
+#   this point: reduction has already removed the decision variable.)
+# At the root the certificate is the empty clause (FALSE) or the empty cube (TRUE).
+#
+# Learned knowledge, this agent's own included, is used only after the Checker confirms
+# it (an `ok` tuple); then it propagates, conflicts and hits like any other clause or cube.
+module searcher (strategy: recency)
+use vocab.*
+use formula.*
+use load.*
+
+# ---- configuration (input facts from the host) -----------------------------------------
+
+## own: the side this searcher plays with its own judgement (e, a, or both);
+## epol/apol: how it picks values for each side (strong | weak), see `pick`.
+template Persona: state, input { own: str; epol: str; apol: str }
+template Switch: state, input { name: str }               ## share_clauses | share_cubes | hints
+template Partner: state, input { name: str }              ## whose moves guide the other side
+
+# ---- search state --------------------------------------------------------------------
+
+template Ready: state {}
+template Mode: state { m: str }                           ## search | analyze | idle | broken
+template Var: state { v: int; b: int; q: str; pos: int; neg: int; occ: int }
+
+## One entry per assignment, in order: (literal, level, reason id, reason kind, reason
+## literals). Reason kind is decision | clause | cube.
+template Trail: state { level: int; entries: list[tuple[int, int, str, str, list[int]]] }
+template Assign: state { v: int; val: bool; level: int; reason: str }
+template Level: state {
+  n: int; v: int; q: str
+  phase: str                                              ## first | second
+  val: bool
+  c1: list[int] = []                                      ## the first value's certificate
+  c1id: str = ""                                          ## … as a published lemma
+}
+
+## Derived (truth maintenance keeps them in step with Assign).
+template TrueIn: state   { c: str }                       ## clause has a true literal
+template FalseLit: state { c: str; v: int }
+template TrueC: state    { k: str; v: int }
+template FalseIn: state  { k: str }                       ## cube has a false literal
+template Open: state     { b: int }                       ## block with an unassigned variable
+template Frontier: state { b: int }
+
+template Cert: state  { kind: str; lits: list[int]; deriv: str }
+template Undo: state  { to: int }
+template Flip: state  { n: int; v: int; q: str; val: bool; c1: list[int]; c1id: str }
+template Counter: state { lemmas: int }
+template Finished: state { value: str }
+template Hint: state  { v: int; val: bool; key (v) }      ## the partner's latest move for v
+template MyMove: state { level: int; v: int; val: bool }  ## a move this agent published
+
+fn b_f(x: bool) -> tuple[str, str] = ("bool", if x then "true" else "false")
+fn lit(v: int, x: bool) -> int = if x then v else 0 - v
+
+## The value to try first. Strong ∃ satisfies the majority polarity; strong ∀ falsifies
+## it; weak plays the opposite.
+fn pick(q: str, pol: str, pos: int, neg: int) -> bool =
+  let maj = pos >= neg in if (q == "e") == (pol == "strong") then maj else not maj
+
+## One true literal per matrix clause: a cube that satisfies the matrix. Existential
+## literals are preferred, the innermost first, because ∃-reduction removes them, so the
+## cube (and every cube derived from it) is smaller and prunes more; a clause true
+## only by universals contributes its earliest-assigned one.
+fn cover(cl: list[int], als: list[int], qs: list[str], bs: list[int]) -> int =
+  let t = [l for l in als if (l in cl)],
+      ex = [l for l in t if qs[abs(l)] == "e"]
+  in if len(ex) > 0 then fold(ex, ex[0], (best, l) => if bs[abs(l)] > bs[abs(best)] then l else best)
+     else t[0]
+
+fn model_cube(mc: list[list[int]], es: list[tuple[int, int, str, str, list[int]]],
+              qs: list[str], bs: list[int]) -> list[int] =
+  let als = [e.0 for e in es]
+  in canon([cover(cl, als, qs, bs) for cl in mc])
+
+## Eliminate a level's propagated literals from a certificate, latest first: a clause is
+## resolved with the reason clauses of the existentials it falsifies, a cube combined by
+## consensus with the reason cubes of the universals it contains. Reduction after every
+## step. Returns the new literals and the derivation extended with the steps.
+fn eliminate(x: list[int], d: str, kind: str, es: list[tuple[int, int, str, str, list[int]]],
+             qs: list[str], bs: list[int]) -> tuple[list[int], str] =
+  fold(reverse(es), (reduce(x, kind, qs, bs), d), ((cx, cd), e) =>
+    if e.3 == kind and ((kind == "clause" and ((0 - e.0) in cx)) or (kind == "cube" and (e.0 in cx)))
+    then (reduce(resolve(cx, e.4, abs(e.0)), kind, qs, bs), cd + "|" + e.2 + "@" + str(abs(e.0)))
+    else (cx, cd))
+
+fn mentions(x: list[int], v: int) -> bool = v in x or (0 - v) in x
+
+## What the decision variable's node does with a certificate (after elimination).
+fn outcome(kind: str, x: list[int], v: int, q: str, phase: str) -> str =
+  if not mentions(x, v) then "pass"
+  else if (kind == "clause" and q == "a") or (kind == "cube" and q == "e") then "stuck"
+  else if phase == "first" then "flip"
+  else "combine"
+
+# ---- start -------------------------------------------------------------------------------
+
+rule searcher_start
+  salience sense
+when
+  Role(name: "searcher")
+  Me(name: me)
+  not Started(role: "searcher")
+then
+  assert Started(role: "searcher") keep
+  assert Op(tag: "claim", op: "claim", fields: [s_f("lemma." + me)]) keep
+  assert Op(tag: "claim", op: "claim", fields: [s_f("move." + me)]) keep
+  assert Op(tag: "claim", op: "claim", fields: [s_f("result." + me)]) keep
+  assert Op(tag: "sub", op: "event", lease: FOREVER,
+            fields: [s_f("formula"), any_i(), any_i(), any_s(), any_s()]) keep
+  assert Op(tag: "sub", op: "event", lease: FOREVER, fields: [s_f("clause.m"), any_i(), any_s()]) keep
+  assert Op(tag: "sub", op: "event", lease: FOREVER,
+            fields: [s_f("ok"), any_s(), any_s(), any_s(), any_s()]) keep
+end
+
+rule subscribe_moves
+  salience sense
+when
+  Started(role: "searcher")
+  Switch(name: "hints")
+  Partner(name: p)
+then
+  assert Op(tag: "sub", op: "event", lease: FOREVER,
+            fields: [s_f("move." + p), any_i(), any_i(), ("?bool", "")]) keep
+end
+
+rule searcher_ready
+  salience sense
+when
+  Role(name: "searcher")
+  Loaded()
+  Formula(nvars: n, qs: qs, bs: bs)
+  Matrix(clauses: mc)
+  not Ready()
+then
+  for v in range(1, n + 1) {
+    assert Var(v: v, b: bs[v], q: qs[v], pos: count(1 for cl in mc if v in cl),
+               neg: count(1 for cl in mc if (0 - v) in cl),
+               occ: count(1 for cl in mc if v in cl or (0 - v) in cl)) keep
+  }
+  assert Ready() keep
+  assert Mode(m: "search") keep
+  assert Trail(level: 0, entries: []) keep
+  assert Counter(lemmas: 0) keep
+end
+
+# ---- what the assignment implies (truth maintenance undoes it on backtrack) --------------
+
+rule clause_true
+  salience sense
+when
+  Assign(v: v, val: x)
+  Lit(c: c, v: v, pos: x)
+then
+  assert TrueIn(c: c)
+end
+
+rule clause_false_lit
+  salience sense
+when
+  Assign(v: v, val: x)
+  Lit(c: c, v: v, pos: != x)
+then
+  assert FalseLit(c: c, v: v)
+end
+
+rule cube_true_lit
+  salience sense
+when
+  Assign(v: v, val: x)
+  CLit(k: k, v: v, pos: x)
+then
+  assert TrueC(k: k, v: v)
+end
+
+rule cube_false
+  salience sense
+when
+  Assign(v: v, val: x)
+  CLit(k: k, v: v, pos: != x)
+then
+  assert FalseIn(k: k)
+end
+
+rule open_block
+  salience sense
+when
+  Var(v: v, b: b)
+  not Assign(v: v)
+  Ready()
+then
+  assert Open(b: b)
+end
+
+rule frontier
+  salience sense
+when
+  Open(b: b)
+  not Open(b: < b)
+then
+  assert Frontier(b: b)
+end
+
+# ---- leaves ------------------------------------------------------------------------------
+
+rule conflict
+  salience guard
+when
+  Clause(id: c, lits: ls, origin: o)
+  not TrueIn(c: c)
+  not {
+    Lit(c: c, v: v, q: "e")
+    not FalseLit(c: c, v: v)
+  }
+  md = Mode(m: "search")
+  Formula(qs: qs, bs: bs)
+then
+  modify md(m: "analyze")
+  assert Cert(kind: "clause", lits: reduce(ls, "clause", qs, bs), deriv: c) keep
+  assert Trace(event: "conflict", origin: o) keep
+end
+
+rule hit
+  salience guard
+when
+  Cube(id: k, lits: ls, origin: o)
+  not FalseIn(k: k)
+  not {
+    CLit(k: k, v: v, q: "a")
+    not TrueC(k: k, v: v)
+  }
+  md = Mode(m: "search")
+  Formula(qs: qs, bs: bs)
+then
+  modify md(m: "analyze")
+  assert Cert(kind: "cube", lits: reduce(ls, "cube", qs, bs), deriv: k) keep
+  assert Trace(event: "hit", origin: o) keep
+end
+
+rule solved
+  salience procedure
+when
+  Ready()
+  not {
+    Clause(id: c, origin: "m")
+    not TrueIn(c: c)
+  }
+  md = Mode(m: "search")
+  Matrix(clauses: mc)
+  Trail(entries: es)
+  Formula(qs: qs, bs: bs)
+then
+  modify md(m: "analyze")
+  assert Cert(kind: "cube", lits: reduce(model_cube(mc, es, qs, bs), "cube", qs, bs),
+              deriv: "model:" + join(model_cube(mc, es, qs, bs), ",")) keep
+  assert Trace(event: "model") keep
+end
+
+# ---- propagation (frontier only) ---------------------------------------------------------
+
+rule propagate
+  salience obligation
+when
+  Lit(c: c, v: v, q: "e", b: b, pos: p)
+  Clause(id: c, lits: ls, origin: o)
+  not TrueIn(c: c)
+  not Assign(v: v)
+  not {
+    Lit(c: c, v: v2 & != v, q: "e")
+    not FalseLit(c: c, v: v2)
+  }
+  Frontier(b: b)
+  Mode(m: "search")
+  tr = Trail(level: n, entries: es)
+then
+  assert Assign(v: v, val: p, level: n, reason: c) keep
+  modify tr(entries: es + [(lit(v, p), n, c, "clause", ls)])
+  assert Trace(event: "prop", origin: o) keep
+end
+
+rule propagate_universal
+  salience obligation
+when
+  CLit(k: k, v: v, q: "a", b: b, pos: p)
+  Cube(id: k, lits: ls, origin: o)
+  not FalseIn(k: k)
+  not Assign(v: v)
+  not {
+    CLit(k: k, v: v2 & != v, q: "a")
+    not TrueC(k: k, v: v2)
+  }
+  Frontier(b: b)
+  Mode(m: "search")
+  tr = Trail(level: n, entries: es)
+then
+  assert Assign(v: v, val: not p, level: n, reason: k) keep
+  modify tr(entries: es + [(lit(v, not p), n, k, "cube", ls)])
+  assert Trace(event: "prop", origin: o) keep
+end
+
+# ---- decisions -----------------------------------------------------------------------------
+
+## The frontier variable with the most occurrences (ties: lowest number), valued by the
+## persona, or by the partner's published move when hints are on and the variable belongs
+## to the side this searcher does not play itself.
+rule decide
+  salience procedure
+when
+  Frontier(b: b)
+  Var(v: v, b: b, q: q, pos: po, neg: ne, occ: o)
+  not Assign(v: v)
+  not {
+    Var(b: b, occ: > o, v: v2)
+    not Assign(v: v2)
+  }
+  not {
+    Var(b: b, occ: o, v: v3 & < v)
+    not Assign(v: v3)
+  }
+  Persona(own: own, epol: ep, apol: ap)
+  not {
+    Hint(v: v)
+    Switch(name: "hints")
+    check own != "both" and q != own
+  }
+  exists {
+    Clause(id: cu, origin: "m")
+    not TrueIn(c: cu)
+  }
+  Mode(m: "search")
+  tr = Trail(level: n)
+  not Level(n: > n)
+then
+  assert Level(n: n + 1, v: v, q: q, phase: "first",
+               val: pick(q, if q == "e" then ep else ap, po, ne)) keep
+  modify tr(level: n + 1)
+  assert Trace(event: "decision", origin: "own") keep
+end
+
+rule decide_hinted
+  salience procedure
+when
+  Frontier(b: b)
+  Var(v: v, b: b, q: q, occ: o)
+  not Assign(v: v)
+  not {
+    Var(b: b, occ: > o, v: v2)
+    not Assign(v: v2)
+  }
+  not {
+    Var(b: b, occ: o, v: v3 & < v)
+    not Assign(v: v3)
+  }
+  Persona(own: own)
+  Hint(v: v, val: hv)
+  Switch(name: "hints")
+  check own != "both" and q != own
+  exists {
+    Clause(id: cu, origin: "m")
+    not TrueIn(c: cu)
+  }
+  Mode(m: "search")
+  tr = Trail(level: n)
+  not Level(n: > n)
+then
+  assert Level(n: n + 1, v: v, q: q, phase: "first", val: hv) keep
+  modify tr(level: n + 1)
+  assert Trace(event: "decision", origin: "hint") keep
+end
+
+rule assign_decision
+  salience sense
+when
+  Level(n: n, v: v, val: x)
+  not Assign(v: v)
+  Mode(m: "search")
+  tr = Trail(level: n, entries: es)
+then
+  assert Assign(v: v, val: x, level: n, reason: "") keep
+  modify tr(entries: es + [(lit(v, x), n, "", "decision", [])])
+end
+
+# ---- move hints: level-tagged tuples ------------------------------------------------------
+
+rule publish_move
+  salience sense
+when
+  Level(n: n, v: v, q: q, val: x)
+  Persona(own: q)
+  Switch(name: "hints")
+  Me(name: me)
+  not MyMove(level: n)
+then
+  assert MyMove(level: n, v: v, val: x) keep
+  assert Op(tag: "move", op: "out", fields: [s_f("move." + me), i_f(n), i_f(v), b_f(x)]) keep
+end
+
+rule partner_move
+  salience sense
+when
+  e = Event(fields: f)
+  Partner(name: p)
+  check head(f) == "move." + p
+  not Hint(v: == int(f[2].1))
+then
+  retract e
+  assert Hint(v: int(f[2].1), val: f[3].1 == "true") keep
+end
+
+rule partner_move_again
+  salience sense
+when
+  e = Event(fields: f)
+  Partner(name: p)
+  check head(f) == "move." + p
+  h = Hint(v: == int(f[2].1))
+then
+  retract e
+  modify h(val: f[3].1 == "true")
+end
+
+# ---- learned knowledge: usable once the Checker has confirmed it -------------------------
+
+## ("ok", producer, id, kind, literals)
+fn adoptable(f: list[tuple[str, str]], me: str, clauses: bool, cubes: bool) -> bool =
+  head(f) == "ok"
+  and (f[1].1 == me or (f[3].1 == "clause" and clauses) or (f[3].1 == "cube" and cubes))
+
+template Switches: state { names: list[str] }
+
+rule collect_switch
+  salience sense
+when
+  Switch(name: n)
+  s = Switches(names: ns)
+  check not (n in ns)
+then
+  modify s(names: ns + [n])
+end
+
+rule switches
+  salience sense
+when
+  Role(name: "searcher")
+  not Switches()
+then
+  assert Switches(names: []) keep
+end
+
+rule adopt_clause
+  salience sense
+when
+  e = Event(fields: f)
+  Me(name: me)
+  Switches(names: ns)
+  check adoptable(f, me, "share_clauses" in ns, "share_cubes" in ns) and f[3].1 == "clause"
+  Formula(qs: qs, bs: bs)
+  not Clause(id: == f[2].1)
+then
+  retract e
+  assert Clause(id: f[2].1, lits: parse_lits(f[4].1), origin: if f[1].1 == me then "own" else "foreign") keep
+  for l in parse_lits(f[4].1) {
+    assert Lit(c: f[2].1, v: abs(l), pos: l > 0, q: qs[abs(l)], b: bs[abs(l)]) keep
+  }
+  assert Trace(event: "adopt", origin: if f[1].1 == me then "own" else "foreign") keep
+end
+
+rule adopt_cube
+  salience sense
+when
+  e = Event(fields: f)
+  Me(name: me)
+  Switches(names: ns)
+  check adoptable(f, me, "share_clauses" in ns, "share_cubes" in ns) and f[3].1 == "cube"
+  Formula(qs: qs, bs: bs)
+  not Cube(id: == f[2].1)
+then
+  retract e
+  assert Cube(id: f[2].1, lits: parse_lits(f[4].1), origin: if f[1].1 == me then "own" else "foreign") keep
+  for l in parse_lits(f[4].1) {
+    assert CLit(k: f[2].1, v: abs(l), pos: l > 0, q: qs[abs(l)], b: bs[abs(l)]) keep
+  }
+  assert Trace(event: "adopt", origin: if f[1].1 == me then "own" else "foreign") keep
+end
+
+## Confirmations this searcher does not use (sharing off) are dropped.
+rule ignore_ok
+  salience cleanup
+when
+  e = Event(fields: f)
+  check head(f) == "ok"
+  Role(name: "searcher")
+then
+  retract e
+end
+
+# ---- certificates climb ------------------------------------------------------------------
+
+## The certificate after eliminating the top level's propagated literals, and what the
+## level's decision does with it.
+rule climb_pass
+  salience guard
+when
+  c = Cert(kind: k, lits: x, deriv: d)
+  Level(n: n, v: dv, q: q, phase: ph)
+  not Level(n: > n)
+  not Undo()
+  Mode(m: "analyze")
+  Trail(entries: es)
+  Formula(qs: qs, bs: bs)
+  let r = eliminate(x, d, k, [e for e in es if e.1 == n and e.3 != "decision"], qs, bs)
+  check outcome(k, r.0, dv, q, ph) == "pass"
+then
+  modify c(lits: r.0, deriv: r.1)
+  assert Undo(to: n - 1) keep
+end
+
+rule climb_combine
+  salience guard
+when
+  c = Cert(kind: k, lits: x, deriv: d)
+  Level(n: n, v: dv, q: q, phase: ph, c1: c1, c1id: c1id)
+  not Level(n: > n)
+  not Undo()
+  Mode(m: "analyze")
+  Trail(entries: es)
+  Formula(qs: qs, bs: bs)
+  let r = eliminate(x, d, k, [e for e in es if e.1 == n and e.3 != "decision"], qs, bs)
+  check outcome(k, r.0, dv, q, ph) == "combine" and valid_step(r.0, c1, dv, k, qs)
+then
+  modify c(lits: reduce(resolve(r.0, c1, dv), k, qs, bs), deriv: r.1 + "|" + c1id + "@" + str(dv))
+  assert Undo(to: n - 1) keep
+end
+
+rule climb_flip
+  salience guard
+when
+  c = Cert(kind: k, lits: x, deriv: d)
+  Level(n: n, v: dv, q: q, phase: ph, val: val)
+  not Level(n: > n)
+  not Undo()
+  Mode(m: "analyze")
+  Trail(entries: es)
+  Formula(qs: qs, bs: bs)
+  ct = Counter(lemmas: cnt)
+  Me(name: me)
+  Switches(names: ns)
+  let r = eliminate(x, d, k, [e for e in es if e.1 == n and e.3 != "decision"], qs, bs)
+  check outcome(k, r.0, dv, q, ph) == "flip"
+then
+  retract c
+  modify ct(lemmas: cnt + 1)
+  assert Op(tag: "lemma", op: "out",
+            fields: [s_f("lemma." + me), s_f(me), i_f(cnt + 1), s_f(k), s_f(show_lits(r.0)), s_f(r.1)]) keep
+  assert Flip(n: n, v: dv, q: q, val: not val, c1: r.0, c1id: me + ":" + str(cnt + 1)) keep
+  assert Undo(to: n - 1) keep
+  assert Trace(event: "lemma", origin: k) keep
+  ## Reference only (switch trust_own): use the lemma at once instead of waiting for the
+  ## Checker. This breaks the "checked before use" rule; it measures what waiting costs.
+  if "trust_own" in ns and k == "clause" {
+    assert Clause(id: me + ":" + str(cnt + 1), lits: r.0, origin: "own") keep
+    for l in r.0 {
+      assert Lit(c: me + ":" + str(cnt + 1), v: abs(l), pos: l > 0, q: qs[abs(l)], b: bs[abs(l)]) keep
+    }
+  }
+  if "trust_own" in ns and k == "cube" {
+    assert Cube(id: me + ":" + str(cnt + 1), lits: r.0, origin: "own") keep
+    for l in r.0 {
+      assert CLit(k: me + ":" + str(cnt + 1), v: abs(l), pos: l > 0, q: qs[abs(l)], b: bs[abs(l)]) keep
+    }
+  }
+end
+
+## Reduction should already have removed the decision variable, or the resolvent with the
+## first value's certificate is not a valid step: an invariant is broken. Stop loudly.
+rule climb_stuck
+  salience guard
+when
+  Cert(kind: k, lits: x, deriv: d)
+  Level(n: n, v: dv, q: q, phase: ph, c1: c1)
+  not Level(n: > n)
+  not Undo()
+  md = Mode(m: "analyze")
+  Trail(entries: es)
+  Formula(qs: qs, bs: bs)
+  let r = eliminate(x, d, k, [e for e in es if e.1 == n and e.3 != "decision"], qs, bs)
+  check outcome(k, r.0, dv, q, ph) == "stuck"
+        or (outcome(k, r.0, dv, q, ph) == "combine" and not valid_step(r.0, c1, dv, k, qs))
+then
+  modify md(m: "broken")
+  assert Failed(what: "level " + str(n) + ": certificate " + show_lits(r.0) + " cannot pass decision " + str(dv)) keep
+end
+
+rule apply_flip
+  salience guard
+when
+  fl = Flip(n: n, v: v, q: q, val: x, c1: c1, c1id: id)
+  not Undo()
+  md = Mode(m: "analyze")
+  tr = Trail()
+then
+  retract fl
+  assert Level(n: n, v: v, q: q, phase: "second", val: x, c1: c1, c1id: id) keep
+  modify tr(level: n)
+  modify md(m: "search")
+end
+
+rule root_done
+  salience guard
+when
+  c = Cert(kind: k, lits: x, deriv: d)
+  not Level()
+  not Undo()
+  not Flip()
+  md = Mode(m: "analyze")
+  Trail(entries: es)
+  Formula(qs: qs, bs: bs)
+  ct = Counter(lemmas: cnt)
+  Me(name: me)
+  let r = eliminate(x, d, k, [e for e in es if e.3 != "decision"], qs, bs)
+  check len(r.0) == 0
+then
+  retract c
+  modify ct(lemmas: cnt + 1)
+  modify md(m: "idle")
+  assert Op(tag: "lemma", op: "out",
+            fields: [s_f("lemma." + me), s_f(me), i_f(cnt + 1), s_f(k), s_f(""), s_f(r.1)]) keep
+  assert Op(tag: "result", op: "out",
+            fields: [s_f("result." + me), s_f(me), s_f(if k == "clause" then "FALSE" else "TRUE"),
+                     s_f(me + ":" + str(cnt + 1))]) keep
+  assert Finished(value: if k == "clause" then "FALSE" else "TRUE") keep
+end
+
+rule root_broken
+  salience guard
+when
+  Cert(kind: k, lits: x, deriv: d)
+  not Level()
+  not Undo()
+  not Flip()
+  md = Mode(m: "analyze")
+  Trail(entries: es)
+  Formula(qs: qs, bs: bs)
+  let r = eliminate(x, d, k, [e for e in es if e.3 != "decision"], qs, bs)
+  check len(r.0) > 0
+then
+  modify md(m: "broken")
+  assert Failed(what: "root certificate is not empty: " + show_lits(r.0)) keep
+end
+
+# ---- backtracking ------------------------------------------------------------------------
+
+rule undo_assign
+  salience sense
+when
+  Undo(to: m)
+  a = Assign(level: > m)
+then
+  retract a
+end
+
+rule undo_level
+  salience sense
+when
+  Undo(to: m)
+  lv = Level(n: > m)
+then
+  retract lv
+end
+
+## Level-tagged tuples go with their level.
+rule undo_move
+  salience sense
+when
+  Undo(to: m)
+  mv = MyMove(level: l & > m, v: v, val: x)
+  Me(name: me)
+then
+  retract mv
+  assert Op(tag: "withdraw", op: "in", fields: [s_f("move." + me), i_f(l), i_f(v), b_f(x)]) keep
+end
+
+rule undo_done
+  salience guard
+when
+  u = Undo(to: m)
+  not Assign(level: > m)
+  not Level(n: > m)
+  not MyMove(level: > m)
+  tr = Trail(entries: es)
+then
+  retract u
+  modify tr(level: m, entries: [e for e in es if e.1 <= m])
+end

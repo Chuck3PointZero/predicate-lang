@@ -1,0 +1,48 @@
+# Demonstrates eval: ask the server to compute ("fib", n, fib(n)), then rd it back.
+module evaluator (strategy: recency)
+use vocab.*
+
+template Compute: state, input { n: int }
+
+rule ask
+when
+  Role(name: "evaluator")
+  Compute(n: n)
+then
+  assert Op(tag: "eval", op: "eval", fields: [str_f("fib"), int_f(n), eval_f("fib")],
+            args: [[], [], [int_f(n)]]) keep
+end
+
+rule read_back
+when
+  Role(name: "evaluator")
+  r = Reply(tag: "eval", status: "ok")
+  Compute(n: n)
+then
+  retract r
+  assert Op(tag: "read", op: "rd", fields: [str_f("fib"), int_f(n), any_int()]) keep
+end
+
+rule report
+when
+  Role(name: "evaluator")
+  r = Reply(tag: "read", status: "ok", fields: f)
+then
+  retract r
+  assert Done(summary: "fib(" + f[1].1 + ") = " + f[2].1) keep
+end
+
+test "eval then rd" {
+  given {
+    Role(name: "evaluator")
+    Compute(n: 20)
+  }
+  run
+  expect output Op(tag: "eval", op: "eval", fields: [("str", "fib"), ("int", "20"), ("eval", "fib")])
+  assert Reply(tag: "eval", status: "ok")
+  run
+  expect output Op(tag: "read", op: "rd")
+  assert Reply(tag: "read", status: "ok", fields: [("str", "fib"), ("int", "20"), ("int", "6765")])
+  run
+  expect Done(summary: "fib(20) = 6765")
+}

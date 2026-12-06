@@ -1,0 +1,10 @@
+## Report the outcome. The plan itself is already in the PlanStep and Solution outputs.
+module decide (strategy: specificity)
+use vocab.*
+
+rule report_failed
+when
+  Plan(plan: p, status: "failed")
+then
+  assert Advice(about: p, rule: "shop", why: "no plan exists for {p}")
+end

@@ -1,0 +1,130 @@
+use vocab.*
+
+test "restaurant: full story runs every scene in order" {
+  hook story { Observed(story: "r1", actor: "john", action: "go", object: "restaurant") }
+  expect fired sense.activate_script
+  expect Instance(script: "restaurant", story: "r1", track: "table_service", status: "active")
+  expect Phase(script: "restaurant", story: "r1", scene: "entering")
+  expect Assumed(story: "r1", cond: "customer is hungry")
+  hook story { Observed(story: "r1", actor: "john", action: "sit", object: "table") }
+  hook story { Observed(story: "r1", actor: "john", action: "order", object: "lobster") }
+  expect Phase(story: "r1", scene: "ordering", order: 2)
+  hook story { Observed(story: "r1", actor: "mary", action: "serve", object: "lobster") }
+  hook story { Observed(story: "r1", actor: "john", action: "eat", object: "lobster") }
+  expect Phase(story: "r1", scene: "eating")
+  hook story { Observed(story: "r1", actor: "john", action: "pay", object: "check") }
+  expect verdict allow
+  hook story { Observed(story: "r1", actor: "john", action: "leave") }
+  expect verdict allow
+  expect fired procedure.complete_script
+  expect Instance(story: "r1", status: "complete")
+  expect no Phase(story: "r1")
+  expect Concluded(story: "r1", cond: "customer is not hungry")
+  expect RoleBinding(story: "r1", role: "customer", filler: "john")
+  expect RoleBinding(story: "r1", role: "waiter", filler: "mary")
+  expect PropBinding(story: "r1", prop: "food", filler: "lobster")
+  expect no Inferred(story: "r1")
+  expect no Deviation(story: "r1")
+  expect quiescent
+}
+
+test "restaurant: 'He ordered lobster. He paid the check and left.' infers that he ate" {
+  hook story { Observed(story: "r2", actor: "john", action: "go", object: "restaurant") }
+  hook story { Observed(story: "r2", actor: "john", action: "order", object: "lobster") }
+  expect no Inferred(story: "r2")
+  hook story { Observed(story: "r2", actor: "john", action: "pay", object: "check") }
+  expect Inferred(story: "r2", scene: "eating", action: "eat", role: "customer", evidence_scene: "exiting")
+  hook story { Observed(story: "r2", actor: "john", action: "leave") }
+  expect verdict allow
+  expect fired decide.infer_skipped_scene
+  expect Inferred(story: "r2", scene: "eating", action: "eat")
+  expect no Inferred(story: "r2", scene: "ordering")
+  expect no Deviation(story: "r2")
+  expect Instance(story: "r2", status: "complete")
+}
+
+test "restaurant: an inference is withdrawn when the story states the scene" {
+  hook story { Observed(story: "r2b", actor: "john", action: "go", object: "restaurant") }
+  hook story { Observed(story: "r2b", actor: "john", action: "pay", object: "check") }
+  expect Inferred(story: "r2b", scene: "ordering")
+  expect Inferred(story: "r2b", scene: "eating")
+  assert Occurred(story: "r2b", script: "restaurant", scene: "eating", order: 3, action: "eat",
+                  actor: "john", object: "soup")
+  run
+  expect retracted Inferred(story: "r2b", scene: "eating")
+  expect Inferred(story: "r2b", scene: "ordering")
+}
+
+test "restaurant: leaving without paying is an expectation failure" {
+  hook story { Observed(story: "r3", actor: "john", action: "go", object: "restaurant") }
+  hook story { Observed(story: "r3", actor: "john", action: "order", object: "lobster") }
+  hook story { Observed(story: "r3", actor: "john", action: "leave") }
+  expect fired guard.missing_precondition
+  expect verdict warn rule "S2"
+  expect Deviation(story: "r3", kind: "missing_precondition", action: "leave", expected: "pay")
+  expect output Advice(about: "r3", rule: "S2")
+  expect JudgmentRequest(q: "omitted_not_failed", about: "r3/leave/pay")
+  expect Instance(story: "r3", status: "complete")
+}
+
+test "restaurant: ordering after paying is out of order" {
+  hook story { Observed(story: "r4", actor: "john", action: "go", object: "restaurant") }
+  hook story { Observed(story: "r4", actor: "john", action: "pay", object: "check") }
+  hook story { Observed(story: "r4", actor: "john", action: "order", object: "dessert") }
+  expect verdict warn rule "S3"
+  expect Deviation(story: "r4", kind: "out_of_order", action: "order", expected: "exiting")
+  expect Phase(story: "r4", scene: "exiting")
+}
+
+test "restaurant: an action no script predicts is a distraction, not a warning" {
+  hook story { Observed(story: "r5", actor: "john", action: "go", object: "restaurant") }
+  hook story { Observed(story: "r5", actor: "john", action: "juggle", object: "plates") }
+  expect verdict allow
+  expect Deviation(story: "r5", kind: "unexpected", action: "juggle")
+}
+
+test "restaurant: fast-food track pays while ordering" {
+  hook story { Observed(story: "r6", actor: "sue", action: "go", object: "restaurant") }
+  hook story { Observed(story: "r6", actor: "sue", action: "order_at_counter", object: "burger") }
+  expect Instance(story: "r6", track: "fast_food")
+  hook story { Observed(story: "r6", actor: "sue", action: "pay", object: "money") }
+  expect Occurred(story: "r6", action: "pay", scene: "ordering")
+  hook story { Observed(story: "r6", actor: "sue", action: "eat", object: "burger") }
+  hook story { Observed(story: "r6", actor: "sue", action: "leave") }
+  expect verdict allow
+  expect no Deviation(story: "r6")
+  expect no Inferred(story: "r6")
+  expect Instance(story: "r6", status: "complete")
+}
+
+test "judgment can soften a deviation into advice, never retract it" {
+  given {
+    Instance(script: "restaurant", story: "r7", track: "table_service", status: "complete")
+    Deviation(story: "r7", script: "restaurant", kind: "missing_precondition", action: "leave",
+              expected: "pay", why: "a customer pays before leaving")
+  }
+  judge omitted_not_failed(about: "r7/leave/pay") = yes conf 0.95
+  run
+  expect fired judge.omitted_advice
+  expect Advice(about: "r7", rule: "S9")
+  expect Deviation(story: "r7", kind: "missing_precondition")
+}
+
+test "judgment abstention is reported" {
+  given {
+    Deviation(story: "r8", script: "restaurant", kind: "missing_precondition", action: "leave",
+              expected: "pay", why: "a customer pays before leaving")
+  }
+  judge omitted_not_failed(about: "r8/leave/pay") = abstain
+  run
+  expect fired judge.omitted_abstained
+}
+
+test "restaurant: a table-service action on the fast-food track is a distraction" {
+  hook story { Observed(story: "r9", actor: "sue", action: "go", object: "restaurant") }
+  hook story { Observed(story: "r9", actor: "sue", action: "order_at_counter", object: "burger") }
+  hook story { Observed(story: "r9", actor: "tom", action: "take_order", object: "burger") }
+  expect verdict allow
+  expect Deviation(story: "r9", kind: "unexpected", action: "take_order")
+  expect no Occurred(story: "r9", action: "take_order")
+}

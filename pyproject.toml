@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "predicate-lang"
+dynamic = ["version"]
+description = "Predicate: an agent-first rule language (.pred) compiled to CLIPS, with a Linda tuple-space service"
+readme = "README.md"
+license = "AGPL-3.0-only"
+license-files = ["LICENSE", "LICENSING.md"]
+authors = [{ name = "Voicegap Inc." }]
+requires-python = ">=3.12"
+dependencies = [
+    "clipspy>=1.0.6,<2",
+]
+keywords = ["rules", "agents", "clips", "linda", "tuple-space", "htn", "planning"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development :: Compilers",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+
+[project.optional-dependencies]
+linda = ["aiohttp>=3.14,<4"]
+
+[project.urls]
+Homepage = "https://github.com/Chuck3PointZero/predicate-lang"
+Source = "https://github.com/Chuck3PointZero/predicate-lang"
+Documentation = "https://github.com/Chuck3PointZero/predicate-lang/tree/main/docs"
+
+[project.scripts]
+predicate = "predicate.__main__:main"
+linda = "linda.__main__:main"
+
+[tool.setuptools]
+include-package-data = false
+
+[tool.setuptools.packages.find]
+include = ["predicate", "predicate.*", "linda"]
+
+[tool.setuptools.package-data]
+linda = ["README.md", "space/predicate.toml", "space/rules/*.pred"]
+
+[tool.setuptools.dynamic]
+version = { attr = "predicate.__version__" }

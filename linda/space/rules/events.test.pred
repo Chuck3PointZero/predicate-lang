@@ -1,0 +1,102 @@
+use space.*
+use events.*
+
+test "event replies with a subscription, then delivers what is already there" {
+  hook request { Request(seq: 1, client: "a", rid: "1", op: "out", fields: [("str", "temp"), ("int", "20")]) }
+  hook request { Request(seq: 2, client: "a", rid: "2", op: "out", fields: [("str", "other")]) }
+  hook request {
+    Request(seq: 3, client: "m", rid: "1", op: "event", fields: [("str", "temp"), ("?int", "")],
+            lease: 1000, now: 5000)
+  }
+  expect output Reply(client: "m", rid: "1", status: "ok", fields: [("str", "m/1"), ("int", "6000")])
+  expect output Notify(client: "m", sub: "m/1", kind: "match", fields: [("str", "temp"), ("int", "20")], seq: 1)
+  expect no Notify(fields: [("str", "other")])
+  expect Subscription(sub: "m/1", expires: 6000)
+  expect Tuple(fields: [("str", "temp"), ("int", "20")])
+}
+
+test "existing: false only delivers new arrivals" {
+  hook request { Request(seq: 1, client: "a", rid: "1", op: "out", fields: [("str", "temp"), ("int", "20")]) }
+  hook request {
+    Request(seq: 2, client: "m", rid: "1", op: "event", fields: [("str", "temp"), ("?int", "")],
+            lease: 1000, now: 0, existing: false)
+  }
+  expect output Reply(client: "m", rid: "1", status: "ok")
+  expect no Notify(kind: "match")
+  hook request { Request(seq: 3, client: "a", rid: "2", op: "out", fields: [("str", "temp"), ("int", "21")]) }
+  expect output Notify(client: "m", sub: "m/1", kind: "match", fields: [("str", "temp"), ("int", "21")], seq: 3)
+  expect no Arrived()
+}
+
+test "subscribers see a tuple even when a blocked in takes it at once" {
+  hook request { Request(seq: 1, client: "m", rid: "1", op: "event", fields: [("str", "job"), ("?int", "")], lease: 1000) }
+  hook request { Request(seq: 2, client: "w", rid: "1", op: "in", fields: [("str", "job"), ("?int", "")]) }
+  hook request { Request(seq: 3, client: "p", rid: "1", op: "out", fields: [("str", "job"), ("int", "4")]) }
+  expect output Reply(client: "w", rid: "1", status: "ok", fields: [("str", "job"), ("int", "4")])
+  expect output Notify(client: "m", sub: "m/1", fields: [("str", "job"), ("int", "4")])
+  expect no Tuple()
+}
+
+test "eval results are delivered to subscribers" {
+  hook request { Request(seq: 1, client: "m", rid: "1", op: "event", fields: [("str", "sq"), ("?int", "")], lease: 1000) }
+  hook request {
+    Request(seq: 2, client: "e", rid: "1", op: "eval", fields: [("str", "sq"), ("eval", "square")],
+            args: [[], [("int", "9")]])
+  }
+  expect output Notify(client: "m", fields: [("str", "sq"), ("int", "81")])
+}
+
+test "several subscribers each get a copy" {
+  hook request { Request(seq: 1, client: "m1", rid: "1", op: "event", fields: [("?str", "")], lease: 1000) }
+  hook request { Request(seq: 2, client: "m2", rid: "1", op: "event", fields: [("str", "x")], lease: 1000) }
+  hook request { Request(seq: 3, client: "m3", rid: "1", op: "event", fields: [("?int", "")], lease: 1000) }
+  hook request { Request(seq: 4, client: "a", rid: "1", op: "out", fields: [("str", "x")]) }
+  expect output Notify(client: "m1", sub: "m1/1")
+  expect output Notify(client: "m2", sub: "m2/1")
+  expect no Notify(client: "m3")
+}
+
+test "leases expire unless renewed" {
+  hook request { Request(seq: 1, client: "m", rid: "1", op: "event", fields: [("str", "t")], lease: 1000, now: 0) }
+  hook tick { Tick(now: 500) }
+  expect Subscription(sub: "m/1")
+  hook request { Request(seq: 2, client: "m", rid: "2", op: "renew", target: "m/1", lease: 1000, now: 800) }
+  expect output Reply(rid: "2", status: "ok", fields: [("int", "1800")])
+  expect fired events.renew
+  hook tick { Tick(now: 1500) }
+  expect Subscription(sub: "m/1", expires: 1800)
+  hook tick { Tick(now: 1800) }
+  expect output Notify(client: "m", sub: "m/1", kind: "expired")
+  expect no Subscription()
+  hook request { Request(seq: 3, client: "a", rid: "1", op: "out", fields: [("str", "t")]) }
+  expect no Notify(kind: "match")
+}
+
+test "leases are capped at ten minutes" {
+  hook request { Request(seq: 1, client: "m", rid: "1", op: "event", fields: [("str", "t")], lease: 99999999, now: 0) }
+  expect Subscription(sub: "m/1", expires: 600000)
+}
+
+test "only the owner can renew or end a subscription" {
+  hook request { Request(seq: 1, client: "m", rid: "1", op: "event", fields: [("str", "t")], lease: 1000) }
+  hook request { Request(seq: 2, client: "x", rid: "1", op: "renew", target: "m/1", lease: 1000) }
+  expect output Reply(client: "x", rid: "1", status: "none")
+  hook request { Request(seq: 3, client: "x", rid: "2", op: "unevent", target: "m/1") }
+  expect output Reply(client: "x", rid: "2", status: "none")
+  expect Subscription(sub: "m/1")
+  hook request { Request(seq: 4, client: "m", rid: "2", op: "unevent", target: "m/1") }
+  expect output Reply(client: "m", rid: "2", status: "ok")
+  expect no Subscription()
+  hook request { Request(seq: 5, client: "a", rid: "1", op: "out", fields: [("str", "t")]) }
+  expect no Notify(kind: "match")
+}
+
+test "bad subscriptions are refused" {
+  hook request { Request(seq: 1, client: "m", rid: "1", op: "event", fields: [("str", "t")], lease: 0) }
+  expect output Reply(rid: "1", status: "error: a lease must be a positive number of milliseconds")
+  hook request { Request(seq: 2, client: "m", rid: "2", op: "event", fields: [("eval", "fib")], lease: 1000) }
+  expect output Reply(rid: "2", status: "error: cannot event 1 field(s) as given")
+  hook request { Request(seq: 3, client: "m", rid: "3", op: "renew", target: "m/1", lease: -5) }
+  expect output Reply(rid: "3", status: "error: a lease must be a positive number of milliseconds")
+  expect no Subscription()
+}

@@ -1,0 +1,6 @@
+[project]
+name = "map_coloring"
+
+[engine]
+focus = ["coloring"]
+budget = 100000

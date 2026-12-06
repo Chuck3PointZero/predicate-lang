@@ -1,0 +1,6 @@
+[project]
+name = "monkey_bananas"
+
+[engine]
+focus = ["plan"]
+budget = 5000

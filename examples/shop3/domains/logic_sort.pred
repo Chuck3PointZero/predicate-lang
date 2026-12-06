@@ -1,0 +1,120 @@
+## Logical expressions in method preconditions (oracle/cases.lisp, domain logic) and SHOP3's
+## :sort-by example (shop3/examples/toy/sort-example.lisp, domain ab there, sort_ex here).
+##
+## (:method (t-or) (or (a ?x) (b ?x)) ((!n ?x)))
+## (:method (t-and-not) (and (a ?x) (not (b ?x))) ((!n ?x)))
+## (:method (t-forall) (forall (?y) ((c ?y)) ((d ?y))) ((!ok)))
+##
+## SHOP3 lists the satisfiers of `or` as the reverse of its depth-first search (later disjunct
+## first) and, where a binding satisfies both disjuncts, keeps the later occurrence of it.
+module derive
+use vocab.*
+
+rule logic_or_b
+when
+  Head(plan: p, domain: "logic", task: t, name: "t-or")
+  Holds(plan: p, pred: "b", n: 0, val: x, seq: q, deleted: none)
+  not Holds(plan: p, pred: "a", n: 0, val: == x, deleted: none)
+then
+  assert Option(plan: p, task: t, group: "{t}/t-or", brank: [1.0, 0.0, fl(q)], subs: seq_subs([("!n", [], [x])]))
+end
+
+rule logic_or_a
+when
+  Head(plan: p, domain: "logic", task: t, name: "t-or")
+  Holds(plan: p, pred: "a", n: 0, val: x, seq: q, deleted: none)
+then
+  assert Option(plan: p, task: t, group: "{t}/t-or", brank: [1.0, 1.0, fl(q)], subs: seq_subs([("!n", [], [x])]))
+end
+
+rule logic_and_not
+when
+  Head(plan: p, domain: "logic", task: t, name: "t-and-not")
+  Holds(plan: p, pred: "a", n: 0, val: x, seq: q, deleted: none)
+  not Holds(plan: p, pred: "b", n: 0, val: == x, deleted: none)
+then
+  assert Option(plan: p, task: t, group: "{t}/t-and-not", brank: [1.0, fl(q)], subs: seq_subs([("!n", [], [x])]))
+end
+
+## forall: no c without a matching d (vacuously true when there is no c).
+rule logic_forall
+when
+  Head(plan: p, domain: "logic", task: t, name: "t-forall")
+  not {
+    Holds(plan: p, pred: "c", n: 0, val: y, deleted: none)
+    not Holds(plan: p, pred: "d", n: 0, val: == y, deleted: none)
+  }
+then
+  assert Option(plan: p, task: t, group: "{t}/t-forall", brank: [1.0], subs: seq_subs([("!ok", [], [])]))
+end
+
+rule logic_ops
+when
+  Head(plan: p, domain: "logic", task: t, name: n, args: xs, nums: ns)
+  check n == "!n" or n == "!ok"
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [0.0], kind: "op", oname: n,
+                oargs: xs, onums: ns)
+end
+
+# ---- sort-example ---------------------------------------------------------------------------------------------
+## (:method (a) (foo ?x) ((!a1 ?x)))                       unsorted: oldest atom first
+## (:method (b) (:sort-by ?x (foo ?x)) ((!b1 ?x)))         ascending
+## (:method (b1) (:sort-by ?x #'> (foo ?x)) ((!b1 ?x)))    descending
+## (:method (c) (:sort-by (* ?x ?x) #'> (foo ?x)) ((!b1 ?x)))
+## (:method (d-fixed) (:sort-by (quote ?key) #'test-compare (and (foo ?x) (quality ?x ?val) ...)) ((!b1 ?x)))
+## test-compare puts `preferred` before anything else, then larger numbers first.
+## (:operator (!a1 ?num) () () ())   (:operator (!b1 ?num) () () ())
+
+rule sx_a
+when
+  Head(plan: p, domain: "sort_ex", task: t, name: "a")
+  Holds(plan: p, pred: "foo", n: 0, val: x, seq: q, deleted: none)
+then
+  assert Option(plan: p, task: t, group: "{t}/a", brank: [1.0, fl(q)], subs: seq_subs([("!a1", [], [x])]))
+end
+
+rule sx_b
+when
+  Head(plan: p, domain: "sort_ex", task: t, name: "b")
+  Holds(plan: p, pred: "foo", n: 0, val: x, seq: q, deleted: none)
+then
+  assert Option(plan: p, task: t, group: "{t}/b", brank: [1.0, x, fl(q)], subs: seq_subs([("!b1", [], [x])]))
+end
+
+rule sx_b1
+when
+  Head(plan: p, domain: "sort_ex", task: t, name: "b1")
+  Holds(plan: p, pred: "foo", n: 0, val: x, seq: q, deleted: none)
+then
+  assert Option(plan: p, task: t, group: "{t}/b1", brank: [1.0, 0.0 - x, fl(q)], subs: seq_subs([("!b1", [], [x])]))
+end
+
+rule sx_c
+when
+  Head(plan: p, domain: "sort_ex", task: t, name: "c")
+  Holds(plan: p, pred: "foo", n: 0, val: x, seq: q, deleted: none)
+then
+  assert Option(plan: p, task: t, group: "{t}/c", brank: [1.0, 0.0 - x * x, fl(q)], subs: seq_subs([("!b1", [], [x])]))
+end
+
+## (quality ?x ?val) is stored as the atom quality(?val) with the number ?x as its value.
+rule sx_d_fixed
+when
+  Head(plan: p, domain: "sort_ex", task: t, name: "d-fixed")
+  Holds(plan: p, pred: "foo", n: 0, val: x, seq: q1, deleted: none)
+  Holds(plan: p, pred: "quality", n: 1, a0: qual, val: == x, seq: q2, deleted: none)
+then
+  assert Option(plan: p, task: t, group: "{t}/d-fixed",
+                brank: [1.0, if qual == "preferred" then 0.0 else 1.0, 0.0 - x, fl(q1), fl(q2)],
+                subs: seq_subs([("!b1", [], [x])]))
+end
+
+rule sx_ops
+when
+  Head(plan: p, domain: "sort_ex", task: t, name: n, args: xs, nums: ns)
+  check n == "!a1" or n == "!b1"
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [0.0], kind: "op", oname: n,
+                oargs: xs, onums: ns)
+end

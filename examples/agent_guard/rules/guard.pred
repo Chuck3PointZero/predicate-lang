@@ -1,0 +1,84 @@
+# rules/guard.pred
+module guard (auto_focus: true)
+use vocab.*
+
+pred p_branch_ok(b: str, roles: list[str]) =
+  b matches BRANCH_RE and capture(BRANCH_RE, b, "role") in roles      @src("AGENTS.md:7")
+fn touches(files: list[path], pattern: glob) -> bool = any(f matches pattern for f in files)
+
+# Shell write inference is diagnostic only. Arbitrary commands require a
+# separately sandboxed host; an empty inferred path list is never permission.
+rule unsupported_tool
+  salience guard
+when
+  t = ToolCallProposed(tool: tool)
+  check tool not in ["edit", "write"]
+then
+  assert Escalate(event: t, to: "trusted-tool-host", why: "unsupported tool {tool}: use a structured file operation")
+end
+
+rule missing_edit_path
+  salience guard
+when
+  t = ToolCallProposed(tool: in ["edit", "write"])
+  check "path" not in t.args
+then
+  assert Escalate(event: t, to: "trusted-tool-host", why: "a structured edit requires a path")
+end
+
+rule no_main @id(R1a) @src("AGENTS.md:7")
+  salience guard
+when
+  c = ProposedCommit(branch: PROTECTED_BRANCH)
+then
+  assert Deny(event: c, rule: "R1a", why: "never commit directly to {PROTECTED_BRANCH}")
+end
+
+rule branch_pattern @id(R1b) @src("AGENTS.md:7")
+  salience guard
+when
+  c = ProposedCommit(branch: b & != PROTECTED_BRANCH)
+  Self(roles: mine)
+  check not p_branch_ok(b, mine)
+then
+  assert Deny(event: c, rule: "R1b", why: "branch '{b}' must be agent/<your role>/<topic>")
+end
+
+rule no_generated_edits @id(R2) @src("AGENTS.md:8")
+  salience guard
+when
+  e = ProposedEdit(path: p & under GENERATED_DIR)
+then
+  assert Deny(event: e, rule: "R2", why: "{p} is produced by the codegen pipeline; run `{CODEGEN_CMD}`")
+end
+
+rule exclusive_ownership @id(R0a) @src("AGENTS.md:2")
+  salience guard
+when
+  e = ProposedEdit(path: p)
+  Owns(role: r, prefix: pre, exclusive: true)
+  check p under pre
+  Self(roles: mine)
+  check r not in mine
+then
+  assert Deny(event: e, rule: "R0a", why: "{p} is owned exclusively by role {r}")
+end
+
+rule schema_needs_version_bump @id(R3a) @src("AGENTS.md:9-10")
+  salience guard
+when
+  c = ProposedCommit(files: files)
+  check touches(files, SCHEMA_GLOB)
+  check API_VERSION_FILE not in files
+then
+  assert Deny(event: c, rule: "R3a", why: "schema changed without an API_VERSION bump in {API_VERSION_FILE}")
+end
+
+rule no_commit_with_open_codegen @id(R3c) @src("AGENTS.md:10")
+  salience guard
+when
+  c = ProposedCommit()
+  Obligation(do: "codegen", because: why)
+then
+  assert Deny(event: c, rule: "R3c", why: "run `{CODEGEN_CMD}` before committing ({why})")
+end

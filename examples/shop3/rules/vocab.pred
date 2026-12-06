@@ -1,0 +1,373 @@
+## The SHOP3 port's vocabulary: requests, the task network, the stamped world state, moves.
+## (The engine descends from an earlier SHOP 1.6.2 port, not included here; see README.)
+##
+## The search is depth-first and chronological. Every commitment (reducing a task by a method,
+## applying an operator) moves the agenda's `step` from s to s+1 and stamps what it creates with
+## s+1, so "undo back to step k" is "remove every stamp greater than k".
+module vocab
+
+# ---- the request and the answer --------------------------------------------------
+
+## mode "first" stops after `limit` plans (SHOP3 :which :first with :plan-num-limit; limit 1 is
+## the default); "all" enumerates every plan (:which :all).
+template PlanRequest: event, input {
+  plan:   str
+  domain: str
+  tasks:  list[tuple[str, list[str], list[float]]]
+  init:   list[tuple[str, list[str], float?]] = []
+  mode:   str = "first"
+  limit:  int = 1
+  root:   str = "ordered"
+}
+
+template Budget: state, input {
+  plan:           str
+  max_depth:      int
+  max_backtracks: int
+  key (plan)
+}
+
+## status: "searching", then "solved", "failed" (no plan exists) or "halted" (a budget ran out).
+template Plan: state, output {
+  plan:   str
+  domain: str
+  mode:   str
+  status: str
+  found:  int = 0
+  limit:  int = 1
+  key (plan)
+}
+
+template Spent: state, output {
+  plan:       str
+  backtracks: int
+  commits:    int = 0
+  rejected:   int = 0
+  key (plan)
+}
+
+## Each plan found, numbered in the order found; internal (!!) operators are left out.
+template Solution: state, output {
+  plan: str
+  n:    int
+  cost: float
+  ops:  list[tuple[int, str, list[str], list[float], float]]
+}
+
+# ---- the task network ----------------------------------------------------------------
+## A node is a task, or an `ordered` / `unordered` group of nodes. The root "r" is an ordered
+## group. A reduced task becomes the group of its method's task list (`Reduced`), so its children
+## hang off it. `key` is the node's path from the root, which orders tasks that become ready
+## together. `imm` is SHOP's :immediate mark.
+
+template Task: state {
+  plan:    str
+  id:      str
+  name:    str
+  args:    list[str]
+  nums:    list[float]
+  depth:   int
+  created: int
+  parent:  str
+  idx:     int
+  kind:    str
+  imm:     bool
+  key:     list[float]
+}
+
+template Reduced: state {
+  plan: str
+  node: str
+  at:   int
+  kind: str
+}
+
+template Applied: state {
+  plan: str
+  node: str
+  at:   int
+}
+
+## Derived: a group and the step from which its children may be released; a node released at a
+## step; a node all of whose leaves are done, and the step that finished it; a task ready to work on.
+template Grp: state {
+  plan: str
+  node: str
+  kind: str
+  base: int
+}
+
+template Open: state {
+  plan: str
+  node: str
+  at:   int
+}
+
+template Fin: state {
+  plan: str
+  node: str
+  at:   int
+}
+
+## SHOP's list of top tasks, as SHOP keeps it: one entry per task released (when it became ready), oldest
+## first (`rank0`: the release step, then position in the network), removed when a task with the same text is
+## applied or reduced. SHOP finds a task by its text, not by its place: it removes the FIRST EQUAL entry from
+## this list, and acts on the FIRST EQUAL task in the network in tree order (`Host`), so two equal tasks in
+## different branches are interchangeable and the wrong branch's successors can be released.
+template Ent: state {
+  plan:  str
+  node:  str
+  name:  str
+  args:  list[str]
+  nums:  list[float]
+  imm:   bool
+  rank0: list[float]
+  at:    int
+  gone:  int?
+}
+
+## The node a task's text finds in the network: the first pending task, in tree order, with the same text. If
+## there is none (`real: false`) the task is applied or reduced without touching the network.
+template Host: state {
+  plan:  str
+  task:  str
+  node:  str
+  depth: int
+  key:   list[float]
+  real:  bool
+}
+
+## The tasks SHOP would work on now: the first :immediate entry if there is one, else every entry.
+template Head: state {
+  plan:   str
+  domain: str
+  task:   str
+  name:   str
+  args:   list[str]
+  nums:   list[float]
+  depth:  int
+  step:   int
+  rank0:  list[float]
+}
+
+template Agenda: state {
+  plan: str
+  step: int
+  ops:  list[tuple[int, str, list[str], list[float], float]]
+  key (plan)
+}
+
+# ---- the world -------------------------------------------------------------------------
+
+## A world atom, stamped with the step that added it and, once deleted, the step that deleted
+## it (`dk` orders deletions within a step). The current state is every atom with `deleted: none`.
+## `seq` is the atom's place in SHOP3's per-predicate list read oldest first: lower is bound
+## first. An atom re-inserted by an undo gets a fresh seq (SHOP3 pushes it back on the list).
+template Holds: state {
+  plan:    str
+  pred:    str
+  n:       int
+  a0:      str
+  a1:      str
+  a2:      str
+  args:    list[str]
+  val:     float?
+  seq:     int
+  added:   int
+  deleted: int?
+  dk:      int?
+}
+
+template Seq: state {
+  plan: str
+  next: int
+  key (plan)
+}
+
+## An operator's delete or add, applied by generic rules (all deletes, then the adds; deleting an
+## absent atom and adding a present one change nothing).
+template Effect: state {
+  plan: str
+  step: int
+  i:    int
+  kind: str
+  pred: str
+  args: list[str]
+  val:  float?
+}
+
+## A protection: the atom (or its negation) must hold in every state until it is deleted.
+## Each (:protection a) add makes one record; a delete retires one.
+template Prot: state {
+  plan:    str
+  pred:    str
+  args:    list[str]
+  neg:     bool
+  added:   int
+  deleted: int?
+}
+
+template ProtEffect: state {
+  plan: str
+  step: int
+  i:    int
+  kind: str
+  pred: str
+  args: list[str]
+  neg:  bool
+}
+
+# ---- search -----------------------------------------------------------------------------
+
+## What a domain rule says about a head task: a method branch under one binding of its
+## precondition (`kind: "method"`, `subs` is the task list), or an operator under one binding
+## (`kind: "op"`). Lower `brank` is tried first. `first` keeps only the best binding (SHOP's
+## :first, and every operator, whose precondition takes its first satisfier).
+##
+## subs: (kind, name, args, nums, path, top, imm) in any order; `path` is the node's place under
+## the reduced task, `top` says it is released at once (see seq_subs, par_subs).
+template Option: state {
+  plan:     str
+  task:     str
+  group:    str
+  first:    bool = false
+  brank:    list[float]
+  kind:     str = "method"
+  subs:     list[tuple[str, str, list[str], list[float], list[int], bool, bool]] = []
+  rootkind: str = "ordered"
+  oname:    str = ""
+  oargs:    list[str] = []
+  onums:    list[float] = []
+  dels:     list[tuple[str, list[str], float?]] = []
+  adds:     list[tuple[str, list[str], float?]] = []
+  cost:     float = 1.0
+  pdel:     list[tuple[str, list[str], bool]] = []
+  padd:     list[tuple[str, list[str], bool]] = []
+}
+
+template Chosen: state {
+  plan:  str
+  task:  str
+  group: str
+  brank: list[float]
+}
+
+## A move the search can commit to. Lower `rank` is tried first.
+template Applicable: state {
+  plan:     str
+  task:     str
+  group:    str
+  choice:   str
+  rank:     list[float]
+  kind:     str
+  subs:     list[tuple[str, str, list[str], list[float], list[int], bool, bool]]
+  rootkind: str
+  oname:    str
+  oargs:    list[str]
+  onums:    list[float]
+  dels:     list[tuple[str, list[str], float?]]
+  adds:     list[tuple[str, list[str], float?]]
+  cost:     float
+  pdel:     list[tuple[str, list[str], bool]]
+  padd:     list[tuple[str, list[str], bool]]
+}
+
+## A move frozen at the step where the search reached its task: SHOP3 works out a task's bindings
+## once, when it starts on the task, so undoing later steps does not reorder what is left.
+template Move: state {
+  plan:     str
+  step:     int
+  task:     str
+  group:    str
+  choice:   str
+  rank:     list[float]
+  kind:     str
+  subs:     list[tuple[str, str, list[str], list[float], list[int], bool, bool]]
+  rootkind: str
+  oname:    str
+  oargs:    list[str]
+  onums:    list[float]
+  dels:     list[tuple[str, list[str], float?]]
+  adds:     list[tuple[str, list[str], float?]]
+  cost:     float
+  pdel:     list[tuple[str, list[str], bool]]
+  padd:     list[tuple[str, list[str], bool]]
+}
+
+## The search has started on this task at this step (its moves, if any, are frozen).
+template Visited: state {
+  plan:   str
+  step:   int
+  task:   str
+  frozen: bool = false
+}
+
+## Where the search can come back to: step `step`, with the plan so far, and the moves used up.
+template ChoicePoint: state {
+  plan:  str
+  step:  int
+  ops:   list[tuple[int, str, list[str], list[float], float]]
+  tried: list[str]
+}
+
+## A dead end, or a plan recorded. `to` is -1 until a target choice point is picked; `final`
+## means no choice point is left, so the search unwinds to the start and ends.
+template Backtrack: state {
+  plan:    str
+  to:      int = -1
+  counted: bool = false
+  final:   bool = false
+  key (plan)
+}
+
+# ---- helpers ----------------------------------------------------------------------------
+
+fn primitive(name: str) -> bool = starts_with(name, "!")
+
+fn untried(tried: list[str], group: str, choice: str) -> bool = "{group}|{choice}" not in tried
+
+fn fl(n: int) -> float = n + 0.0
+
+## SHOP3 returns all satisfiers of a precondition oldest atom first (`fl`), but a :first precondition
+## and an operator's precondition take the first satisfier its depth-first search meets, which runs
+## through each predicate's list newest atom first (`newest`).
+fn newest(n: int) -> float = 0.0 - n
+
+fn rest(xs: list[str]) -> list[str] = slice(xs, 1, len(xs))
+
+## Argument i of an atom, or "" if it has fewer.
+fn arg(xs: list[str], i: int) -> str = if i < len(xs) then xs[i] else ""
+
+## The id of the node at `path` under task `t`.
+fn dotted(path: list[int]) -> str = join(path, ".")
+
+fn node_id(t: str, path: list[int]) -> str = if len(path) == 0 then t else "{t}/{dotted(path)}"
+
+fn parent_path(path: list[int]) -> list[int] = slice(path, 0, len(path) - 1)
+
+# ---- building a task list ---------------------------------------------------------------
+## SHOP3 turns an empty task list into (:ordered (:task !!inop)).
+
+fn seq_subs(ts: list[tuple[str, list[str], list[float]]]) -> list[tuple[str, str, list[str], list[float], list[int], bool, bool]] =
+  if len(ts) == 0 then [("task", "!!inop", [], [], [0], true, false)]
+  else [("task", ts[i].0, ts[i].1, ts[i].2, [i], i == 0, false) for i in range(len(ts))]
+
+fn par_subs(ts: list[tuple[str, list[str], list[float]]]) -> list[tuple[str, str, list[str], list[float], list[int], bool, bool]] =
+  [("task", ts[i].0, ts[i].1, ts[i].2, [i], true, false) for i in range(len(ts))]
+
+## A reduction that already has an :immediate task among its top tasks is used as it is; otherwise
+## SHOP3 makes one alternative reduction per top task, with that task :immediate.
+fn is_top(s: tuple[str, str, list[str], list[float], list[int], bool, bool]) -> bool = s.0 == "task" and s.5
+
+fn any_imm(subs: list[tuple[str, str, list[str], list[float], list[int], bool, bool]]) -> bool =
+  any(s.0 == "task" and s.5 and s.6 for s in subs)
+
+fn n_tops(subs: list[tuple[str, str, list[str], list[float], list[int], bool, bool]]) -> int =
+  count(1 for s in subs if s.0 == "task" and s.5)
+
+fn mark_imm(subs: list[tuple[str, str, list[str], list[float], list[int], bool, bool]], j: int) -> list[tuple[str, str, list[str], list[float], list[int], bool, bool]] =
+  [(subs[i].0, subs[i].1, subs[i].2, subs[i].3, subs[i].4, subs[i].5,
+    subs[i].6 or (subs[i].0 == "task" and subs[i].5 and count(1 for k in range(i) if subs[k].0 == "task" and subs[k].5) == j))
+   for i in range(len(subs))]
+
+fn path_key(path: list[int]) -> list[float] = [x + 0.0 for x in path]

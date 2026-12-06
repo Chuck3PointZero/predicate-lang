@@ -1,0 +1,6 @@
+[project]
+name = "htn_planner"
+
+[engine]
+focus = ["htn"]
+budget = 500000

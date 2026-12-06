@@ -1,0 +1,348 @@
+# A machine agent: decides the sequence of the machines it owns (usually one).
+#
+# The coordinator drives the Shifting Bottleneck rounds through the space; machine agents
+# do the scheduling:
+#   ("solve", r, k)       every owner of an unsequenced machine solves that machine's
+#                         one-machine problem, given the k sequences committed so far, and
+#                         answers ("sub", r, machine, makespan, sequence)
+#   ("pick", r, mc, ver)  the bottleneck's owner commits ("seq", mc, ver, sequence)
+#   ("reopt", ver, mc)    the owner re-solves mc with the other sequences fixed and commits
+#                         the better of its old and new sequence as version ver
+#   ("best", v, c)        improvement: every owner looks for a critical swap on its own
+#                         machines that shortens the schedule. A move is committed only by
+#                         whoever takes ("token", v) with `inp` (an optimistic lock): it
+#                         writes the new sequence, ("best", v + 1, …) and ("token", v + 1).
+#                         An owner with nothing to offer writes ("idle", v, mc).
+#   ("iter", it, v, best) tabu search, one move per iteration: every owner bids the best
+#                         critical swap on its machine that its own tabu list allows
+#                         ("offer", it, mc, kind, makespan, until) and remembers it; the
+#                         winner, told ("move", it, mc, v + 1), commits it and forbids
+#                         undoing it for `tenure` iterations.
+# At the start every owner publishes ("lb", mc, bound): its machine's preemptive bound.
+module machine (strategy: recency)
+use vocab.*
+use shop.*
+
+template Owns: state, input { machine: int }
+template Tenure: state, input { n: int }                 ## tabu tenure, in iterations
+
+template Solve: state { round: int; k: int }
+template Sub: state { round: int; machine: int; seq: list[int] }
+template Best: state { v: int; c: int }
+template Tried: state { v: int; machine: int }
+template Want: state { v: int; machine: int; seq: list[int]; c: int }
+template Stopped: state {}
+
+rule machine_start
+  salience sense
+when
+  Role(name: "machine")
+  not Started(role: "machine")
+then
+  assert Started(role: "machine") keep
+  assert Op(tag: "sub", op: "event", lease: FOREVER, fields: [s_f("jobshop"), any_i(), any_i()]) keep
+  assert Op(tag: "sub", op: "event", lease: FOREVER, fields: [s_f("job"), any_i(), any_s()]) keep
+  assert Op(tag: "sub", op: "event", lease: FOREVER, fields: [s_f("seq"), any_i(), any_i(), any_s()]) keep
+  assert Op(tag: "sub", op: "event", lease: FOREVER, fields: [s_f("solve"), any_i(), any_i()]) keep
+  assert Op(tag: "sub", op: "event", lease: FOREVER, fields: [s_f("pick"), any_i(), any_i(), any_i()]) keep
+  assert Op(tag: "sub", op: "event", lease: FOREVER, fields: [s_f("reopt"), any_i(), any_i()]) keep
+  assert Op(tag: "sub", op: "event", lease: FOREVER, fields: [s_f("best"), any_i(), any_i()]) keep
+  assert Op(tag: "sub", op: "event", lease: FOREVER, fields: [s_f("iter"), any_i(), any_i(), any_i()]) keep
+  assert Op(tag: "sub", op: "event", lease: FOREVER, fields: [s_f("move"), any_i(), any_i(), any_i()]) keep
+  assert Op(tag: "sub", op: "event", lease: FOREVER, fields: [s_f("stop")]) keep
+end
+
+# ---- the lower bound ------------------------------------------------------------------
+
+template BoundSent: state { machine: int }
+
+## With no machine sequenced yet, an operation's head is the work before it in its job and
+## its tail the work after it.
+rule bound
+when
+  Role(name: "machine")
+  Loaded()
+  Shop(m: m, mach: mc, dur: d)
+  Owns(machine: k)
+  not BoundSent(machine: k)
+then
+  assert BoundSent(machine: k) keep
+  assert Op(tag: "lb", op: "out",
+            fields: [s_f("lb"), i_f(k), i_f(machine_bound(ops_of(mc, k), heads(m, d, [-1 for o in d]),
+                                                         tails(m, d, [-1 for o in d]), d))]) keep
+end
+
+# ---- Shifting Bottleneck: solve, commit, re-optimize ----------------------------------
+
+rule got_solve
+  salience sense
+when
+  e = Event(fields: f)
+  check head(f) == "solve"
+  Role(name: "machine")
+then
+  retract e
+  assert Solve(round: int_at(f, 1), k: int_at(f, 2)) keep
+end
+
+## Solve once the k committed sequences have all arrived.
+rule solve
+when
+  Solve(round: r, k: k)
+  Owns(machine: mc)
+  Schedule(seqs: ss, vers: vs)
+  check vs[mc] < 0 and count(1 for v in vs if v >= 0) == k
+  not Sub(round: r, machine: mc)
+  Shop(m: m, mach: mach, dur: d)
+  let sol = schrage(ops_of(mach, mc), heads(m, d, mpred(mach, ss)), tails(m, d, msucc(mach, ss)), d)
+then
+  assert Sub(round: r, machine: mc, seq: sol.1) keep
+  assert Op(tag: "sub", op: "out", fields: [s_f("sub"), i_f(r), i_f(mc), i_f(sol.0), s_f(show(sol.1))]) keep
+  assert Trace(event: "solve") keep
+end
+
+rule commit
+  salience guard
+when
+  e = Event(fields: f)
+  check head(f) == "pick"
+  Owns(machine: mc)
+  check int_at(f, 2) == mc
+  Sub(round: r, machine: mc, seq: s)
+  check int_at(f, 1) == r
+then
+  retract e
+  assert Op(tag: "seq", op: "out", fields: [s_f("seq"), i_f(mc), i_f(int_at(f, 3)), s_f(show(s))]) keep
+  assert Trace(event: "commit") keep
+end
+
+## The span of a partial schedule (a cycle counts as infinitely long).
+fn pspan(m: int, mach: list[int], dur: list[int], seqs: list[list[int]]) -> int =
+  let mp = mpred(mach, seqs), r = heads(m, dur, mp)
+  in if acyclic(m, dur, mp, r) then span(dur, r, tails(m, dur, msucc(mach, seqs))) else 1000000000
+
+## Re-solve one machine with the others fixed; keep the new sequence only if it is better.
+fn reoptimized(m: int, mach: list[int], dur: list[int], seqs: list[list[int]], mc: int) -> list[int] =
+  let without = with_seq(seqs, mc, []),
+      sol = schrage(ops_of(mach, mc), heads(m, dur, mpred(mach, without)), tails(m, dur, msucc(mach, without)), dur)
+  in if pspan(m, mach, dur, with_seq(seqs, mc, sol.1)) < pspan(m, mach, dur, seqs) then sol.1 else seqs[mc]
+
+rule reopt
+  salience guard
+when
+  e = Event(fields: f)
+  check head(f) == "reopt"
+  Owns(machine: mc)
+  check int_at(f, 2) == mc
+  Schedule(seqs: ss, version: v)
+  check v == int_at(f, 1) - 1
+  Shop(m: m, mach: mach, dur: d)
+then
+  retract e
+  assert Op(tag: "seq", op: "out",
+            fields: [s_f("seq"), i_f(mc), i_f(int_at(f, 1)), s_f(show(reoptimized(m, mach, d, ss, mc)))]) keep
+  assert Trace(event: "reopt", detail: if reoptimized(m, mach, d, ss, mc) == ss[mc] then "kept" else "changed") keep
+end
+
+# ---- improvement: critical swaps under an optimistic lock -----------------------------
+
+rule got_best
+  salience sense
+when
+  e = Event(fields: f)
+  check head(f) == "best"
+  Role(name: "machine")
+  not Best()
+then
+  retract e
+  assert Best(v: int_at(f, 1), c: int_at(f, 2)) keep
+end
+
+rule newer_best
+  salience sense
+when
+  e = Event(fields: f)
+  check head(f) == "best"
+  b = Best(v: v)
+then
+  retract e
+  if int_at(f, 1) > v {
+    modify b(v: int_at(f, 1), c: int_at(f, 2))
+  }
+end
+
+## Look for a move once the schedule of version v has fully arrived.
+rule propose
+when
+  Best(v: v, c: c)
+  Schedule(seqs: ss, version: v)
+  Owns(machine: mc)
+  not Tried(v: v, machine: mc)
+  not Stopped()
+  Shop(m: m, mach: mach, dur: d)
+  let move = best_swap(m, mach, d, ss, mc)
+then
+  assert Tried(v: v, machine: mc) keep
+  if move.0 >= 0 {
+    assert Want(v: v, machine: mc, seq: move.1, c: move.0) keep
+    assert Op(tag: "tok:" + str(mc), op: "inp", fields: [s_f("token"), i_f(v)]) keep
+  } else {
+    assert Op(tag: "idle", op: "out", fields: [s_f("idle"), i_f(v), i_f(mc)]) keep
+  }
+end
+
+rule won_token
+  salience guard
+when
+  r = Reply(tag: t, status: "ok")
+  w = Want(v: v, machine: mc, seq: s, c: c)
+  check t == "tok:" + str(mc)
+then
+  retract r
+  retract w
+  assert Op(tag: "seq", op: "out", fields: [s_f("seq"), i_f(mc), i_f(v + 1), s_f(show(s))]) keep
+  assert Op(tag: "best", op: "out", fields: [s_f("best"), i_f(v + 1), i_f(c)]) keep
+  assert Op(tag: "token", op: "out", fields: [s_f("token"), i_f(v + 1)]) keep
+  assert Trace(event: "move", detail: str(c)) keep
+end
+
+rule lost_token
+  salience guard
+when
+  r = Reply(tag: t, status: "none")
+  w = Want(v: v, machine: mc)
+  check t == "tok:" + str(mc)
+then
+  retract r
+  retract w
+  assert Trace(event: "lost") keep
+end
+
+rule got_stop
+  salience sense
+when
+  e = Event(fields: f)
+  check head(f) == "stop"
+  Role(name: "machine")
+then
+  retract e
+  assert Stopped() keep
+end
+
+# ---- tabu search: one move per iteration, chosen by sealed bids -----------------------
+
+## Each machine's tabu list: (a, b, until) forbids putting a back before b until then.
+template Memory: state { machine: int; tabu: list[tuple[int, int, int]] = [] }
+template Bid: state { it: int; machine: int; seq: list[int]; a: int; b: int }
+template Iter: state { it: int; v: int; best: int }
+
+fn tabu_until(tabu: list[tuple[int, int, int]], x: int, y: int) -> int =
+  max([0] + [t.2 for t in tabu if t.0 == y and t.1 == x])
+
+## Every critical swap on `machine` that keeps the schedule acyclic:
+## (makespan, position, a, b, new sequence), a and b being the pair before the swap.
+fn candidates(m: int, mach: list[int], dur: list[int], seqs: list[list[int]], machine: int) -> list[tuple[int, int, int, int, list[int]]] =
+  let mp = mpred(mach, seqs), ms = msucc(mach, seqs),
+      r = heads(m, dur, mp), q = tails(m, dur, ms), c = span(dur, r, q),
+      s = seqs[machine],
+      tries = [(makespan(m, mach, dur, with_seq(seqs, machine, swap_at(s, i))), i, s[i], s[i + 1], swap_at(s, i))
+               for i in critical_swaps(s, r, q, dur, c)]
+  in [t for t in tries if t.0 >= 0]
+
+## The lowest by (key, position).
+fn lowest(xs: list[tuple[int, int, int, int, list[int]]], keys: list[int]) -> tuple[int, int, int, int, list[int]] =
+  let k = min(keys), hits = [xs[i] for i in range(len(xs)) if keys[i] == k] in hits[0]
+
+## The bid: kind 0 is the best move allowed (not tabu, or better than the best so far);
+## kind 1, when every move is tabu, the one whose ban ends first; kind 2: no move at all.
+fn bid(cands: list[tuple[int, int, int, int, list[int]]], tabu: list[tuple[int, int, int]], it: int, best: int) -> tuple[int, int, int, int, int, list[int]] =
+  let ok = [t for t in cands if tabu_until(tabu, t.2, t.3) < it or t.0 < best]
+  in if len(ok) > 0 then (let t = lowest(ok, [x.0 for x in ok]) in (0, t.0, 0, t.2, t.3, t.4))
+     else if len(cands) > 0 then (let t = lowest(cands, [tabu_until(tabu, x.2, x.3) for x in cands])
+                                  in (1, t.0, tabu_until(tabu, t.2, t.3), t.2, t.3, t.4))
+     else (2, 0, 0, 0, 0, [])
+
+rule memory
+  salience sense
+when
+  Owns(machine: mc)
+  not Memory(machine: mc)
+then
+  assert Memory(machine: mc) keep
+end
+
+rule got_iter
+  salience sense
+when
+  e = Event(fields: f)
+  check head(f) == "iter"
+  Role(name: "machine")
+then
+  retract e
+  assert Iter(it: int_at(f, 1), v: int_at(f, 2), best: int_at(f, 3)) keep
+end
+
+rule offer
+when
+  Iter(it: it, v: v, best: best)
+  Schedule(seqs: ss, version: v)
+  Owns(machine: mc)
+  Memory(machine: mc, tabu: tb)
+  not Bid(it: it, machine: mc)
+  Shop(m: m, mach: mach, dur: d)
+  let b = bid(candidates(m, mach, d, ss, mc), tb, it, best)
+then
+  assert Bid(it: it, machine: mc, seq: b.5, a: b.3, b: b.4) keep
+  assert Op(tag: "offer", op: "out",
+            fields: [s_f("offer"), i_f(it), i_f(mc), i_f(b.0), i_f(b.1), i_f(b.2)]) keep
+end
+
+rule won_bid
+  salience guard
+when
+  e = Event(fields: f)
+  check head(f) == "move"
+  Owns(machine: mc)
+  check int_at(f, 2) == mc
+  Bid(it: it, machine: mc, seq: s, a: a, b: b)
+  check int_at(f, 1) == it
+  mem = Memory(machine: mc, tabu: tb)
+  Tenure(n: ten)
+then
+  retract e
+  modify mem(tabu: [t for t in tb if t.2 >= it] + [(a, b, it + ten)])
+  assert Op(tag: "seq", op: "out", fields: [s_f("seq"), i_f(mc), i_f(int_at(f, 3)), s_f(show(s))]) keep
+  assert Trace(event: "tabu_move") keep
+end
+
+## Bids and iterations already decided.
+rule old_iter
+  salience cleanup
+when
+  i = Iter(it: it)
+  Iter(it: later)
+  check later > it
+then
+  retract i
+end
+
+rule old_bid
+  salience cleanup
+when
+  b = Bid(it: it)
+  Iter(it: later)
+  check later > it
+then
+  retract b
+end
+
+## Round tuples addressed to machines this agent does not own.
+rule not_mine
+  salience cleanup
+when
+  e = Event(fields: f)
+  Role(name: "machine")
+  check head(f) == "pick" or head(f) == "reopt" or head(f) == "move"
+then
+  retract e
+end

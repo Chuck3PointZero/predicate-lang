@@ -1,0 +1,49 @@
+# Reading the instance out of the space. The Coordinator publishes
+#   ("formula", nvars, nclauses, "<q of var 1> <q of var 2> …", "<block of var 1> …")
+#   ("clause.m", index, "<literals>")
+# and searchers and the Checker subscribe to both (event, so existing tuples come too).
+module load
+use vocab.*
+use formula.*
+
+rule load_formula
+  salience sense
+when
+  e = Event(fields: f)
+  check head(f) == "formula"
+then
+  retract e
+  assert Formula(nvars: int(f[1].1), nclauses: int(f[2].1),
+                 qs: ["-"] + split(f[3].1, " "),
+                 bs: [-1] + [int(x) for x in split(f[4].1, " ")]) keep
+  assert Matrix(clauses: [], loaded: 0) keep
+end
+
+rule load_clause
+  salience sense
+when
+  e = Event(fields: f)
+  check head(f) == "clause.m"
+  Formula(nvars: n, qs: qs, bs: bs)
+  mx = Matrix(clauses: mc, loaded: k)
+then
+  retract e
+  assert Clause(id: "m" + f[1].1, lits: canon(parse_lits(f[2].1)), origin: "m") keep
+  for l in canon(parse_lits(f[2].1)) {
+    assert Lit(c: "m" + f[1].1, v: abs(l), pos: l > 0, q: qs[abs(l)], b: bs[abs(l)]) keep
+  }
+  modify mx(clauses: mc + [canon(parse_lits(f[2].1))], loaded: k + 1)
+end
+
+## The whole instance is in.
+template Loaded: state {}
+
+rule loaded
+  salience sense
+when
+  Formula(nclauses: n)
+  Matrix(loaded: n)
+  not Loaded()
+then
+  assert Loaded() keep
+end

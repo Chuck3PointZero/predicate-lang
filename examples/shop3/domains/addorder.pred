@@ -1,0 +1,55 @@
+## Where added atoms go, duplicate adds, and delete-then-add (oracle cases add-1, add-2). Atoms
+## like (f 1) have a number and no symbolic arguments, so the number is the atom's value.
+##
+## (:method (scan) ((f ?x)) ((!note ?x)))   (:method (go) () ((!make) (scan)))
+## (:method (bumpgo) () ((!bump) (scan)))
+## (:operator (!make) () () ((f 1) (f 2) (f 3)))
+## (:operator (!bump) () ((f 0)) ((f 0)))   (:operator (!note ?x) () () ((seen ?x)))
+module derive
+use vocab.*
+
+rule add_scan
+when
+  Head(plan: p, domain: "addorder", task: t, name: "scan")
+  Holds(plan: p, pred: "f", n: 0, val: x, seq: q, deleted: none)
+then
+  assert Option(plan: p, task: t, group: "{t}/scan", brank: [1.0, fl(q)], subs: seq_subs([("!note", [], [x])]))
+end
+
+rule add_go
+when
+  Head(plan: p, domain: "addorder", task: t, name: "go")
+then
+  assert Option(plan: p, task: t, group: "{t}/go", brank: [1.0], subs: seq_subs([("!make", [], []), ("scan", [], [])]))
+end
+
+rule add_bumpgo
+when
+  Head(plan: p, domain: "addorder", task: t, name: "bumpgo")
+then
+  assert Option(plan: p, task: t, group: "{t}/bumpgo", brank: [1.0], subs: seq_subs([("!bump", [], []), ("scan", [], [])]))
+end
+
+rule add_make
+when
+  Head(plan: p, domain: "addorder", task: t, name: "!make", args: xs, nums: ns)
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [0.0], kind: "op", oname: "!make",
+                oargs: xs, onums: ns, adds: [("f", [], 1.0), ("f", [], 2.0), ("f", [], 3.0)])
+end
+
+rule add_bump
+when
+  Head(plan: p, domain: "addorder", task: t, name: "!bump", args: xs, nums: ns)
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [0.0], kind: "op", oname: "!bump",
+                oargs: xs, onums: ns, dels: [("f", [], 0.0)], adds: [("f", [], 0.0)])
+end
+
+rule add_note
+when
+  Head(plan: p, domain: "addorder", task: t, name: "!note", args: xs, nums: ns)
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [0.0], kind: "op", oname: "!note",
+                oargs: xs, onums: ns, adds: [("seen", [], ns[0])])
+end

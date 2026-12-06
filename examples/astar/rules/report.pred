@@ -1,0 +1,31 @@
+# Reconstruct the path by following parent links, then draw it.
+module report (strategy: recency)
+use vocab.*
+
+extern python "ext.gridmap" {
+  fn render(rows: list[str], path: list[list[int]]) -> str
+}
+
+rule follow_parent
+  salience procedure
+when
+  t = Trace(x: x, y: y, cells: cells)
+  Node(x: x, y: y, px: px, py: py)
+  check px != NO_PARENT
+then
+  modify t(x: px, y: py, cells: [[px, py]] + cells)
+end
+
+rule path_complete
+  salience procedure
+when
+  t = Trace(x: x, y: y, cells: cells)
+  Start(x: x, y: y)
+  Goal(x: gx, y: gy)
+  Node(x: gx, y: gy, g: cost)
+  Map(rows: rows)
+then
+  retract t
+  assert Path(cells: cells, cost: cost) keep
+  assert Rendered(text: render(rows, cells)) keep
+end

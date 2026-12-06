@@ -1,0 +1,83 @@
+use vocab.*
+use htn.*
+
+test "the schemas ground to the library: one operator per leg, one more for a leg a pass covers" {
+  run
+  ## 9 legs + 3 passok legs with a pass variant + the 2 preparations = 14
+  expect Operator(name: "bus:HOME:STN", cost: 8, pre: ["at:HOME"], add: ["at:STN"], del: ["at:HOME"], pay: 3)
+  expect Operator(name: "bus:HOME:STN:pass", cost: 8, pre: ["at:HOME", "has:pass"], add: ["at:STN"],
+                  del: ["at:HOME"], pay: 0)
+  expect Operator(name: "flight:APT_E:APT_W", cost: 60, pre: ["at:APT_E", "has:passport"], add: ["at:APT_W"],
+                  del: ["at:APT_E"], pay: 80)
+  expect Operator(name: "drive:HOME:CITY", cost: 300, pay: 0)
+  expect no Operator(name: "foot:HOME:STN:pass")
+  expect no Operator(name: "taxi:HOME:APT_E:pass")
+}
+
+test "one method schema gives a method for every place and every leg" {
+  run
+  expect Method(id: "reach_here:CITY", task: "reach:CITY", pre: ["at:CITY"], subs: [])
+  expect Method(id: "reach_via:bus:HOME:STN:CITY", task: "reach:CITY", pre: ["at:HOME"],
+                subs: ["bus:HOME:STN", "reach:CITY"])
+  expect Method(id: "reach_via:bus:HOME:STN:APT_W", task: "reach:APT_W", pre: ["at:HOME"],
+                subs: ["bus:HOME:STN", "reach:APT_W"])
+  expect Method(id: "reach_via_pass:train:STN:APT_E:CITY", task: "reach:CITY", pre: ["at:STN"],
+                subs: ["train:STN:APT_E:pass", "reach:CITY"])
+  expect no Method(id: "reach_via_pass:foot:HOME:STN:CITY")
+  expect Method(id: "trip_both:CITY", task: "trip:CITY", subs: ["get_passport", "buy_pass", "reach:CITY"])
+}
+
+test "no schema is rejected" {
+  run
+  expect no BadSchema()
+}
+
+test "with plenty of money: passport, bus, train, flight, train (30 + 8 + 20 + 60 + 25)" {
+  given { Goal(id: "g", tasks: ["trip:CITY"], state: ["at:HOME"], money: 300) }
+  run
+  expect Plan(goal: "g", cost: 143, money: 195, state: ["at:CITY", "has:passport"])
+  expect Trace(goal: "g", step: "op:flight:APT_E:APT_W")
+}
+
+test "a little short for single fares, the day pass makes the flight affordable" {
+  given {
+    Goal(id: "tight", tasks: ["trip:CITY"], state: ["at:HOME"], money: 103)
+    Goal(id: "enough", tasks: ["trip:CITY"], state: ["at:HOME"], money: 105)
+  }
+  run
+  expect Plan(goal: "enough", cost: 143, money: 0)
+  expect Plan(goal: "tight", cost: 145, money: 1)
+  expect Trace(goal: "tight", step: "op:buy_pass")
+  expect Trace(goal: "tight", step: "op:bus:HOME:STN:pass")
+  expect no Trace(goal: "enough", step: "op:buy_pass")
+}
+
+test "below that the coach takes over, then walking, then the free drive" {
+  given {
+    Goal(id: "coach", tasks: ["trip:CITY"], state: ["at:HOME"], money: 101)
+    Goal(id: "foot", tasks: ["trip:CITY"], state: ["at:HOME"], money: 27)
+    Goal(id: "drive", tasks: ["trip:CITY"], state: ["at:HOME"], money: 25)
+  }
+  run
+  expect Plan(goal: "coach", cost: 158, money: 72)
+  expect Plan(goal: "foot", cost: 162, money: 1)
+  expect Plan(goal: "drive", cost: 300, money: 25)
+}
+
+test "the same schemas answer for any destination: the parameter is the destination" {
+  given {
+    Goal(id: "a", tasks: ["trip:STN"], state: ["at:HOME"], money: 50)
+    Goal(id: "b", tasks: ["reach:APT_E"], state: ["at:HOME"], money: 50)
+    Goal(id: "c", tasks: ["reach:HOME"], state: ["at:HOME"], money: 0)
+  }
+  run
+  expect Plan(goal: "a", cost: 8, money: 47)
+  expect Plan(goal: "b", cost: 28, money: 41)
+  expect Plan(goal: "c", cost: 0, money: 0)
+}
+
+test "a place nobody can reach is reported" {
+  given { Goal(id: "g", tasks: ["trip:MARS"], state: ["at:HOME"], money: 300) }
+  run
+  expect Impossible(goal: "g")
+}

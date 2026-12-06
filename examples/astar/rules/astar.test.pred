@@ -1,0 +1,54 @@
+use vocab.*
+
+test "straight corridor" {
+  given { Map(rows: ["S...G"]) }
+  run
+  expect quiescent
+  expect Search(status: "found")
+  expect Path(cost: 40, cells: [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0]])
+}
+
+test "detour around a wall, no corner cutting" {
+  given {
+    Map(rows: ["S.#..",
+               "..#..",
+               "..#.G",
+               "....."])
+  }
+  run
+  expect quiescent
+  expect Path(cost: 68)
+  expect fired search.drop_corner_cut, search.drop_wall, report.path_complete
+  expect Rendered(text: "S.#..\n.*#..\n.*#.G\n.***.")
+}
+
+test "enclosed goal has no path" {
+  given {
+    Map(rows: ["S..#.",
+               "...#G",
+               "...##"])
+  }
+  run
+  expect quiescent
+  expect Search(status: "failed")
+  expect NoPath()
+  expect no Path()
+}
+
+test "diagonal through two walls is blocked" {
+  given { Map(rows: ["S#", "#G"]) }
+  run
+  expect NoPath()
+  expect fired search.drop_corner_cut
+}
+
+test "two equal-cost routes around a wall" {
+  given {
+    Map(rows: ["S....",
+               ".###.",
+               "....G"])
+  }
+  run
+  expect Path(cost: 60)
+  expect not fired search.exhausted
+}

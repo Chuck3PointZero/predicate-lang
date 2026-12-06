@@ -1,0 +1,6 @@
+Monkey(location: "door", on: "floor", holding: "")
+Thing(name: "bananas", location: "center", on: "ceiling")
+Thing(name: "ladder", location: "corner", on: "floor", inside: "red_chest")
+Thing(name: "red_key", location: "couch", on: "floor")
+Chest(name: "red_chest", location: "corner", open: false, key: "red_key")
+Goal(action: "holds", object: "bananas")

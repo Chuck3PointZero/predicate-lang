@@ -1,0 +1,198 @@
+# Critical Path Method scheduling.
+#
+# Forward pass:  a task is scheduled once all its prerequisites are; its earliest start
+#                is pushed up (monotonically, by `modify`) as each prerequisite finishes.
+# Backward pass: once everything is scheduled, every latest finish starts at the project
+#                end and is pulled down by each successor's latest start.
+# Report:        slack = latest finish - earliest finish; zero slack is critical.
+#
+# Both passes are monotone relaxations, so the order in which rules fire does not change
+# the answer. Salience only keeps the passes apart.
+module cpm (strategy: recency)
+
+extern python "ext.workdays" {
+  fn add_workdays(start: str, days: int, holidays: list[str]) -> str
+  fn weekday(iso: str) -> str
+}
+
+template Task: state, input         { name: str; duration: int }
+template Dep: state, input          { task: str; needs: str }
+template ProjectStart: state, input { date: str; holidays: list[str] = [] }
+
+template Earliest: state  { task: str; at: int; key (task) }
+template Scheduled: state { task: str; start: int; finish: int; key (task) }
+template Horizon: state   { finish: int }
+template Latest: state    { task: str; finish: int; key (task) }
+
+template ProjectEnd: state, output { finish: int; date: str }
+template Plan: state, output {
+  task: str
+  es: int; ef: int; ls: int; lf: int
+  slack: int
+  critical: bool
+  start_date: str
+  end_date: str
+  key (task)
+}
+template CriticalPath: state, output  { tasks: list[str] }
+template Unschedulable: state, output { task: str; reason: str }
+
+# ---- validation ----------------------------------------------------------------
+
+rule unknown_prerequisite
+  salience sense
+when
+  Dep(task: t, needs: d)
+  not Task(name: d)
+then
+  assert Unschedulable(task: t, reason: "needs unknown task {d}") keep
+end
+
+rule bad_duration
+  salience sense
+when
+  Task(name: t, duration: < 0)
+then
+  assert Unschedulable(task: t, reason: "negative duration") keep
+end
+
+# ---- forward pass --------------------------------------------------------------
+
+rule init_earliest
+  salience sense
+when
+  Task(name: t)
+  not Earliest(task: t)
+then
+  assert Earliest(task: t, at: 0) keep
+end
+
+rule init_horizon
+  salience sense
+when
+  not Horizon()
+then
+  assert Horizon(finish: 0) keep
+end
+
+rule push_earliest
+  salience guard
+when
+  Scheduled(task: d, finish: f)
+  Dep(task: t, needs: d)
+  e = Earliest(task: t, at: < f)
+then
+  modify e(at: f)
+end
+
+rule push_horizon
+  salience guard
+when
+  Scheduled(finish: f)
+  h = Horizon(finish: < f)
+then
+  modify h(finish: f)
+end
+
+rule schedule
+  salience procedure
+when
+  Task(name: t, duration: dur)
+  check dur >= 0
+  not Scheduled(task: t)
+  not Unschedulable(task: t)
+  forall Dep(task: t, needs: d) => Scheduled(task: d)
+  Earliest(task: t, at: es)
+then
+  assert Scheduled(task: t, start: es, finish: es + dur) keep
+end
+
+# ---- backward pass -------------------------------------------------------------
+
+rule project_end
+  salience obligation
+when
+  exists Task()
+  forall Task(name: t) => Scheduled(task: t)
+  Horizon(finish: end)
+  ProjectStart(date: d0, holidays: hol)
+  not ProjectEnd()
+then
+  assert ProjectEnd(finish: end, date: add_workdays(d0, end, hol)) keep
+end
+
+rule init_latest
+  salience obligation
+when
+  ProjectEnd(finish: end)
+  Task(name: t)
+  not Latest(task: t)
+then
+  assert Latest(task: t, finish: end) keep
+end
+
+## LF(t) = min over successors s of LS(s) = LF(s) - duration(s)
+rule pull_latest
+  salience guard
+when
+  Latest(task: s, finish: lfs)
+  Task(name: s, duration: ds)
+  Dep(task: s, needs: t)
+  l = Latest(task: t, finish: > lfs - ds)
+then
+  modify l(finish: lfs - ds)
+end
+
+# ---- report --------------------------------------------------------------------
+
+rule plan
+  salience cleanup
+when
+  ProjectEnd()
+  ProjectStart(date: d0, holidays: hol)
+  Task(name: t, duration: dur)
+  Scheduled(task: t, start: es, finish: ef)
+  Latest(task: t, finish: lf)
+  not Plan(task: t)
+then
+  assert Plan(task: t, es: es, ef: ef, ls: lf - dur, lf: lf, slack: lf - ef,
+              critical: lf == ef,
+              start_date: add_workdays(d0, es, hol),
+              end_date: add_workdays(d0, ef, hol)) keep
+end
+
+rule start_critical_path
+  salience cleanup
+when
+  ProjectEnd()
+  not CriticalPath()
+then
+  assert CriticalPath(tasks: []) keep
+end
+
+## Append critical tasks in order of earliest start.
+rule extend_critical_path
+  salience cleanup
+when
+  cp = CriticalPath(tasks: ts)
+  Plan(task: t, es: es, critical: true)
+  check t not in ts
+  not {
+    Plan(task: t2, es: es2, critical: true)
+    check es2 < es
+    check t2 not in ts
+  }
+then
+  modify cp(tasks: ts + [t])
+end
+
+## Whatever is still unscheduled when nothing else can fire is on a dependency cycle.
+rule on_a_cycle
+  salience -200
+when
+  Task(name: t)
+  not Scheduled(task: t)
+  not Unschedulable(task: t)
+then
+  assert Unschedulable(task: t, reason: "on or behind a dependency cycle") keep
+end

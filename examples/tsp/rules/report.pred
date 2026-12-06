@@ -1,0 +1,15 @@
+# Phase 5: the search space is exhausted, so the incumbent is optimal.
+module report
+use vocab.*
+
+rule optimal
+when
+  ExactStarted()
+  not Partial()
+  Problem(names: names)
+  Incumbent(order: order, cost: cost)
+  Stats(expanded: k)
+  not Optimal()
+then
+  assert Optimal(tour: names_of(names, order), cost: cost, proved: true, nodes: k) keep
+end

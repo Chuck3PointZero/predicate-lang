@@ -1,0 +1,251 @@
+## Small domains written for this port to pin SHOP3's behaviour; each is run on real SHOP3 in
+## oracle/cases.lisp (cases nested-*, failing-*, empties-*, costs-1, imm-1). SHOP3's syntax is
+## quoted beside each rule.
+module derive
+use vocab.*
+
+# ---- nested: methods inside unordered lists -------------------------------------------------------
+## (:method (top) () (:ordered (:unordered (m1) (m2)) (!e)))
+## (:method (m1) () ((!a) (!b)))
+## (:method (m2) () (:unordered (!c) (!d)))      (:method (m2) () ((!d) (!c)))
+## the five operators (!a) .. (!e) have no precondition and no effect.
+
+rule nested_top
+when
+  Head(plan: p, domain: "nested", task: t, name: "top")
+then
+  assert Option(plan: p, task: t, group: "{t}/top", brank: [1.0],
+                subs: [("unordered", "", [], [], [0], false, false),
+                       ("task", "m1", [], [], [0, 0], true, false),
+                       ("task", "m2", [], [], [0, 1], true, false),
+                       ("task", "!e", [], [], [1], false, false)])
+end
+
+rule nested_m1
+when
+  Head(plan: p, domain: "nested", task: t, name: "m1")
+then
+  assert Option(plan: p, task: t, group: "{t}/m1", brank: [1.0], subs: seq_subs([("!a", [], []), ("!b", [], [])]))
+end
+
+rule nested_m2_1
+when
+  Head(plan: p, domain: "nested", task: t, name: "m2")
+then
+  assert Option(plan: p, task: t, group: "{t}/m2/1", brank: [1.0], rootkind: "unordered",
+                subs: par_subs([("!c", [], []), ("!d", [], [])]))
+end
+
+rule nested_m2_2
+when
+  Head(plan: p, domain: "nested", task: t, name: "m2")
+then
+  assert Option(plan: p, task: t, group: "{t}/m2/2", brank: [2.0], subs: seq_subs([("!d", [], []), ("!c", [], [])]))
+end
+
+rule nested_ops
+when
+  Head(plan: p, domain: "nested", task: t, name: n, args: xs, nums: ns)
+  check primitive(n)
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [0.0], kind: "op", oname: n,
+                oargs: xs, onums: ns)
+end
+
+# ---- failing: a ready task that cannot be applied -------------------------------------------------------
+## (:method (top) () (:unordered (!p) (!q)))   (:method (top2) () (:unordered (!p) (!q) (!r)))
+## (:operator (!p) ((ok)) () ())  (:operator (!q) () () ((ok)))  (:operator (!r) ((ok)) () ((done)))
+
+rule failing_top
+when
+  Head(plan: p, domain: "failing", task: t, name: "top")
+then
+  assert Option(plan: p, task: t, group: "{t}/top", brank: [1.0], rootkind: "unordered",
+                subs: par_subs([("!p", [], []), ("!q", [], [])]))
+end
+
+rule failing_top2
+when
+  Head(plan: p, domain: "failing", task: t, name: "top2")
+then
+  assert Option(plan: p, task: t, group: "{t}/top2", brank: [1.0], rootkind: "unordered",
+                subs: par_subs([("!p", [], []), ("!q", [], []), ("!r", [], [])]))
+end
+
+rule failing_p
+when
+  Head(plan: p, domain: "failing", task: t, name: "!p", args: xs, nums: ns)
+  Holds(plan: p, pred: "ok", n: 0, seq: q, deleted: none)
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [newest(q)], kind: "op", oname: "!p",
+                oargs: xs, onums: ns)
+end
+
+rule failing_q
+when
+  Head(plan: p, domain: "failing", task: t, name: "!q", args: xs, nums: ns)
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [0.0], kind: "op", oname: "!q",
+                oargs: xs, onums: ns, adds: [("ok", [], none)])
+end
+
+rule failing_r
+when
+  Head(plan: p, domain: "failing", task: t, name: "!r", args: xs, nums: ns)
+  Holds(plan: p, pred: "ok", n: 0, seq: q, deleted: none)
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [newest(q)], kind: "op", oname: "!r",
+                oargs: xs, onums: ns, adds: [("done", [], none)])
+end
+
+# ---- empties: method tails that are empty ---------------------------------------------------------------------
+## (:method (mid) () ())   (:method (top) () ((!a) (mid) (!b)))   (:method (top-end) () ((!a) (mid)))
+
+rule empties_mid
+when
+  Head(plan: p, domain: "empties", task: t, name: "mid")
+then
+  assert Option(plan: p, task: t, group: "{t}/mid", brank: [1.0], subs: seq_subs([]))
+end
+
+rule empties_top
+when
+  Head(plan: p, domain: "empties", task: t, name: "top")
+then
+  assert Option(plan: p, task: t, group: "{t}/top", brank: [1.0],
+                subs: seq_subs([("!a", [], []), ("mid", [], []), ("!b", [], [])]))
+end
+
+rule empties_top_end
+when
+  Head(plan: p, domain: "empties", task: t, name: "top-end")
+then
+  assert Option(plan: p, task: t, group: "{t}/top-end", brank: [1.0], subs: seq_subs([("!a", [], []), ("mid", [], [])]))
+end
+
+rule empties_ops
+when
+  Head(plan: p, domain: "empties", task: t, name: n, args: xs, nums: ns)
+  check primitive(n) and n != "!!inop"
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [0.0], kind: "op", oname: n,
+                oargs: xs, onums: ns)
+end
+
+# ---- costs ---------------------------------------------------------------------------------------------------------------
+## (:method (go) () ((!cheap) (!dear)))  (:operator (!cheap) () () () 2)  (:operator (!dear) () () () 5.5)
+
+rule costs_go
+when
+  Head(plan: p, domain: "costs", task: t, name: "go")
+then
+  assert Option(plan: p, task: t, group: "{t}/go", brank: [1.0], subs: seq_subs([("!cheap", [], []), ("!dear", [], [])]))
+end
+
+rule costs_cheap
+when
+  Head(plan: p, domain: "costs", task: t, name: "!cheap", args: xs, nums: ns)
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [0.0], kind: "op", oname: "!cheap",
+                oargs: xs, onums: ns, cost: 2.0)
+end
+
+rule costs_dear
+when
+  Head(plan: p, domain: "costs", task: t, name: "!dear", args: xs, nums: ns)
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [0.0], kind: "op", oname: "!dear",
+                oargs: xs, onums: ns, cost: 5.5)
+end
+
+# ---- imm: an :immediate task inside a reduction ----------------------------------------------------------------
+## (:method (top) () (:unordered (a) (b) (c)))   (:method (a) () ((!a1) (!a2)))
+## (:method (b) () ((:immediate !b1) (!b2)))     (:method (c) () ((!c1)))
+
+rule imm_top
+when
+  Head(plan: p, domain: "imm", task: t, name: "top")
+then
+  assert Option(plan: p, task: t, group: "{t}/top", brank: [1.0], rootkind: "unordered",
+                subs: par_subs([("a", [], []), ("b", [], []), ("c", [], [])]))
+end
+
+rule imm_a
+when
+  Head(plan: p, domain: "imm", task: t, name: "a")
+then
+  assert Option(plan: p, task: t, group: "{t}/a", brank: [1.0], subs: seq_subs([("!a1", [], []), ("!a2", [], [])]))
+end
+
+rule imm_b
+when
+  Head(plan: p, domain: "imm", task: t, name: "b")
+then
+  assert Option(plan: p, task: t, group: "{t}/b", brank: [1.0],
+                subs: [("task", "!b1", [], [], [0], true, true), ("task", "!b2", [], [], [1], false, false)])
+end
+
+rule imm_c
+when
+  Head(plan: p, domain: "imm", task: t, name: "c")
+then
+  assert Option(plan: p, task: t, group: "{t}/c", brank: [1.0], subs: seq_subs([("!c1", [], [])]))
+end
+
+rule imm_ops
+when
+  Head(plan: p, domain: "imm", task: t, name: n, args: xs, nums: ns)
+  check primitive(n) and n != "!!inop"
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [0.0], kind: "op", oname: n,
+                oargs: xs, onums: ns)
+end
+
+# ---- dup: two equal tasks in different branches ---------------------------------------------------------------------
+## (:method (top) () (:unordered (:ordered (!a) (!b)) (:ordered (!a) (!c))))
+
+rule dup_top
+when
+  Head(plan: p, domain: "dup", task: t, name: "top")
+then
+  assert Option(plan: p, task: t, group: "{t}/top", brank: [1.0], rootkind: "unordered",
+                subs: [("ordered", "", [], [], [0], false, false),
+                       ("task", "!a", [], [], [0, 0], true, false),
+                       ("task", "!b", [], [], [0, 1], false, false),
+                       ("ordered", "", [], [], [1], false, false),
+                       ("task", "!a", [], [], [1, 0], true, false),
+                       ("task", "!c", [], [], [1, 1], false, false)])
+end
+
+rule dup_ops
+when
+  Head(plan: p, domain: "dup", task: t, name: n, args: xs, nums: ns)
+  check primitive(n) and n != "!!inop"
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [0.0], kind: "op", oname: n,
+                oargs: xs, onums: ns)
+end
+
+## (:method (top) () (:unordered (:ordered (!z) (!a) (!b)) (:ordered (!a) (!c))))
+rule dup2_top
+when
+  Head(plan: p, domain: "dup2", task: t, name: "top")
+then
+  assert Option(plan: p, task: t, group: "{t}/top", brank: [1.0], rootkind: "unordered",
+                subs: [("ordered", "", [], [], [0], false, false),
+                       ("task", "!z", [], [], [0, 0], true, false),
+                       ("task", "!a", [], [], [0, 1], false, false),
+                       ("task", "!b", [], [], [0, 2], false, false),
+                       ("ordered", "", [], [], [1], false, false),
+                       ("task", "!a", [], [], [1, 0], true, false),
+                       ("task", "!c", [], [], [1, 1], false, false)])
+end
+
+rule dup2_ops
+when
+  Head(plan: p, domain: "dup2", task: t, name: n, args: xs, nums: ns)
+  check primitive(n) and n != "!!inop"
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [0.0], kind: "op", oname: n,
+                oargs: xs, onums: ns)
+end

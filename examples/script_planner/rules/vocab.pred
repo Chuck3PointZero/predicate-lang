@@ -1,0 +1,128 @@
+## Vocabulary for a script-driven planner: a goal selects a script from a library, and the
+## script's steps become the plan. The library is data (facts blocks in scripts/).
+module vocab
+
+## --- script library (content) ---
+
+## A way to reach a condition. `cost` ranks scripts that could serve the same goal.
+template Script: state {
+  name: str
+  cost: int
+  key (name)
+}
+
+## A condition the script brings about once all its steps are done.
+template Result: state {
+  script: str
+  cond:   str
+}
+
+## A condition that must hold before the script can be started.
+template EntryCond: state {
+  script: str
+  cond:   str
+}
+
+## One action of the script, in order. `role` says who performs it.
+template Step: state {
+  script: str
+  seq:    int
+  action: str
+  role:   str
+  object: str = ""
+  key (script, seq)
+}
+
+## --- the world and the host's requests ---
+
+## A condition that currently holds.
+template Holds: state, input {
+  cond: str
+  key (cond)
+}
+
+## Something an agent wants to be true.
+template Goal: state, input {
+  id:    str
+  agent: str
+  cond:  str
+  key (id)
+}
+
+## The host reports the outcome of the action it was last asked to perform.
+template Reported: event, input {
+  goal:   str
+  action: str
+  ok:     bool = true
+}
+
+## --- the planner's state ---
+
+## The script chosen for a goal. One plan per goal; status is "active" or "complete".
+template Plan: state, output {
+  goal:   str
+  script: str
+  status: str = "active"
+  key (goal)
+}
+
+## A step of the plan that has been performed. Scoped by script, so replanning starts clean.
+template Done: state, output {
+  goal:   str
+  script: str
+  seq:    int
+  key (goal, script, seq)
+}
+
+## A script that was tried for a goal and failed. It is not offered again for that goal.
+template Excluded: state, output {
+  goal:   str
+  script: str
+  key (goal, script)
+}
+
+## --- derived: why a script cannot be used, and which can ---
+
+template Blocked: state, output {
+  goal:   str
+  script: str
+  why:    str
+}
+
+template Candidate: state, output {
+  goal:   str
+  script: str
+  cost:   int
+}
+
+## Steps of the active plan that are not yet done.
+template Pending: state, output {
+  goal:   str
+  script: str
+  seq:    int
+  action: str
+  role:   str
+  object: str
+}
+
+## --- what the host reads ---
+
+## The next action to perform for a goal: the earliest pending step.
+template Next: state, output {
+  goal:   str
+  seq:    int
+  action: str
+  role:   str
+  object: str
+}
+
+template Achieved: state, output {
+  goal: str
+  cond: str
+}
+
+## No script can reach the goal's condition.
+template NoPlan: state, output {
+  goal: str
+  cond: str
+}

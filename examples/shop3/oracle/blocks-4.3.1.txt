@@ -1,0 +1,72 @@
+CASE bw_3_1 first -
+STATS 1       0       0         25        142     0.074      0.076
+PLANS 1
+PLAN 0 | 
+CASE bw_4_1 first -
+STATS 1     4.0     4.0         46        180     0.008      0.008
+PLANS 1
+PLAN 4.0 | !unstack b1 b2 ; !putdown b1 ; !pickup b3 ; !stack b3 b2
+CASE bw_5_1 first -
+STATS 1     4.0     4.0         48        272     0.001      0.000
+PLANS 1
+PLAN 4.0 | !pickup b1 ; !stack b1 b2 ; !pickup b5 ; !stack b5 b3
+CASE bw_5_2 first -
+STATS 1     6.0     6.0         61        237     0.001      0.000
+PLANS 1
+PLAN 6.0 | !unstack b1 b4 ; !stack b1 b3 ; !unstack b2 b5 ; !putdown b2 ; !pickup b5 ; !stack b5 b2
+CASE bw_6_1 first -
+STATS 1    12.0    12.0         82        223     0.001      0.004
+PLANS 1
+PLAN 12.0 | !unstack b1 b4 ; !putdown b1 ; !unstack b4 b6 ; !putdown b4 ; !pickup b2 ; !stack b2 b4 ; !unstack b3 b5 ; !stack b3 b2 ; !pickup b5 ; !stack b5 b1 ; !pickup b6 ; !stack b6 b5
+CASE bw_6_2 first -
+STATS 1     6.0     6.0         62        312     0.001      0.000
+PLANS 1
+PLAN 6.0 | !unstack b2 b1 ; !putdown b2 ; !unstack b6 b4 ; !stack b6 b1 ; !pickup b4 ; !stack b4 b2
+CASE bw_7_1 first -
+STATS 1    12.0    12.0         84        333     0.001      0.000
+PLANS 1
+PLAN 12.0 | !unstack b3 b5 ; !putdown b3 ; !pickup b1 ; !stack b1 b5 ; !unstack b4 b7 ; !putdown b4 ; !unstack b7 b2 ; !putdown b7 ; !pickup b2 ; !stack b2 b6 ; !pickup b4 ; !stack b4 b7
+CASE bw_8_1 first -
+STATS 1    12.0    12.0         92        344     0.002      0.000
+PLANS 1
+PLAN 12.0 | !pickup b2 ; !stack b2 b5 ; !unstack b4 b6 ; !stack b4 b2 ; !unstack b3 b1 ; !putdown b3 ; !unstack b1 b7 ; !putdown b1 ; !pickup b7 ; !stack b7 b8 ; !pickup b6 ; !stack b6 b7
+CASE bw_8_2 first -
+STATS 1    18.0    18.0        105        405     0.002      0.000
+PLANS 1
+PLAN 18.0 | !unstack b4 b8 ; !putdown b4 ; !unstack b8 b5 ; !putdown b8 ; !unstack b7 b2 ; !putdown b7 ; !unstack b1 b6 ; !putdown b1 ; !unstack b6 b3 ; !putdown b6 ; !pickup b7 ; !stack b7 b3 ; !pickup b2 ; !stack b2 b7 ; !pickup b4 ; !stack b4 b6 ; !pickup b1 ; !stack b1 b4
+CASE bw_10_1 first -
+STATS 1    18.0    18.0        111        571     0.002      0.000
+PLANS 1
+PLAN 18.0 | !pickup b4 ; !stack b4 b6 ; !unstack b2 b9 ; !putdown b2 ; !unstack b5 b7 ; !putdown b5 ; !unstack b7 b1 ; !putdown b7 ; !pickup b2 ; !stack b2 b1 ; !unstack b8 b10 ; !stack b8 b2 ; !pickup b10 ; !stack b10 b9 ; !pickup b5 ; !stack b5 b10 ; !pickup b7 ; !stack b7 b8
+CASE bw_10_2 first -
+STATS 1    20.0    20.0        128        465     0.003      0.004
+PLANS 1
+PLAN 20.0 | !unstack b5 b1 ; !putdown b5 ; !unstack b7 b4 ; !putdown b7 ; !unstack b4 b2 ; !putdown b4 ; !unstack b3 b6 ; !putdown b3 ; !unstack b6 b10 ; !stack b6 b7 ; !pickup b3 ; !stack b3 b10 ; !unstack b8 b9 ; !stack b8 b3 ; !pickup b9 ; !stack b9 b2 ; !pickup b4 ; !stack b4 b9 ; !pickup b1 ; !stack b1 b4
+CASE bw_12_1 first -
+STATS 1    22.0    22.0        149        602     0.004      0.004
+PLANS 1
+PLAN 22.0 | !pickup b11 ; !stack b11 b3 ; !unstack b5 b8 ; !putdown b5 ; !pickup b7 ; !stack b7 b5 ; !unstack b6 b10 ; !putdown b6 ; !unstack b8 b12 ; !stack b8 b6 ; !unstack b1 b9 ; !putdown b1 ; !pickup b10 ; !stack b10 b1 ; !pickup b12 ; !stack b12 b10 ; !unstack b9 b4 ; !stack b9 b12 ; !unstack b4 b2 ; !putdown b4 ; !pickup b2 ; !stack b2 b8
+CASE bw_15_1 first -
+STATS 1    26.0    26.0        179        628     0.006      0.008
+PLANS 1
+PLAN 26.0 | !unstack b7 b13 ; !stack b7 b9 ; !unstack b13 b2 ; !stack b13 b12 ; !unstack b10 b5 ; !putdown b10 ; !pickup b3 ; !stack b3 b10 ; !unstack b8 b1 ; !stack b8 b3 ; !unstack b1 b6 ; !putdown b1 ; !unstack b6 b15 ; !stack b6 b7 ; !unstack b15 b11 ; !stack b15 b1 ; !pickup b11 ; !stack b11 b8 ; !unstack b5 b14 ; !putdown b5 ; !unstack b14 b4 ; !stack b14 b15 ; !pickup b4 ; !stack b4 b13 ; !pickup b2 ; !stack b2 b5
+CASE bw_15_2 first -
+STATS 1    36.0    36.0        194        760     0.004      0.004
+PLANS 1
+PLAN 36.0 | !unstack b2 b1 ; !putdown b2 ; !unstack b15 b7 ; !putdown b15 ; !unstack b7 b5 ; !putdown b7 ; !unstack b14 b6 ; !putdown b14 ; !unstack b6 b8 ; !putdown b6 ; !pickup b9 ; !stack b9 b6 ; !unstack b3 b13 ; !stack b3 b9 ; !unstack b13 b12 ; !putdown b13 ; !unstack b12 b10 ; !stack b12 b2 ; !pickup b8 ; !stack b8 b12 ; !pickup b15 ; !stack b15 b8 ; !unstack b4 b11 ; !stack b4 b15 ; !pickup b11 ; !stack b11 b1 ; !pickup b14 ; !stack b14 b11 ; !pickup b10 ; !stack b10 b14 ; !pickup b5 ; !stack b5 b10 ; !pickup b7 ; !stack b7 b5 ; !pickup b13 ; !stack b13 b4
+CASE bw_20_1 first -
+STATS 1    56.0    56.0        288        792     0.008      0.008
+PLANS 1
+PLAN 56.0 | !unstack b9 b8 ; !putdown b9 ; !unstack b14 b16 ; !putdown b14 ; !unstack b11 b20 ; !putdown b11 ; !unstack b16 b3 ; !putdown b16 ; !unstack b3 b10 ; !putdown b3 ; !unstack b8 b15 ; !putdown b8 ; !unstack b15 b6 ; !putdown b15 ; !unstack b6 b12 ; !putdown b6 ; !unstack b12 b5 ; !putdown b12 ; !unstack b5 b19 ; !stack b5 b11 ; !pickup b6 ; !stack b6 b5 ; !unstack b17 b13 ; !putdown b17 ; !unstack b13 b4 ; !stack b13 b6 ; !pickup b20 ; !stack b20 b13 ; !unstack b4 b7 ; !putdown b4 ; !unstack b7 b2 ; !putdown b7 ; !unstack b2 b18 ; !putdown b2 ; !unstack b18 b1 ; !stack b18 b12 ; !pickup b1 ; !stack b1 b14 ; !pickup b16 ; !stack b16 b1 ; !pickup b4 ; !stack b4 b16 ; !pickup b19 ; !stack b19 b4 ; !pickup b7 ; !stack b7 b19 ; !pickup b3 ; !stack b3 b18 ; !pickup b17 ; !stack b17 b3 ; !pickup b8 ; !stack b8 b17 ; !pickup b15 ; !stack b15 b8 ; !pickup b10 ; !stack b10 b2
+CASE bw_20_2 first -
+STATS 1    42.0    42.0        236        850     0.007      0.008
+PLANS 1
+PLAN 42.0 | !unstack b15 b3 ; !putdown b15 ; !pickup b10 ; !stack b10 b15 ; !unstack b1 b7 ; !stack b1 b10 ; !pickup b19 ; !stack b19 b1 ; !pickup b11 ; !stack b11 b19 ; !unstack b3 b9 ; !putdown b3 ; !unstack b13 b18 ; !stack b13 b3 ; !pickup b5 ; !stack b5 b13 ; !unstack b18 b4 ; !putdown b18 ; !unstack b4 b16 ; !putdown b4 ; !pickup b16 ; !stack b16 b11 ; !unstack b7 b2 ; !putdown b7 ; !unstack b2 b14 ; !putdown b2 ; !unstack b14 b20 ; !putdown b14 ; !unstack b6 b8 ; !stack b6 b20 ; !unstack b8 b12 ; !stack b8 b6 ; !pickup b18 ; !stack b18 b12 ; !pickup b9 ; !stack b9 b18 ; !pickup b2 ; !stack b2 b8 ; !pickup b7 ; !stack b7 b2 ; !pickup b14 ; !stack b14 b7
+CASE bw_30_1 first -
+STATS 1    86.0    86.0        419       1240     0.020      0.024
+PLANS 1
+PLAN 86.0 | !unstack b20 b19 ; !putdown b20 ; !unstack b19 b21 ; !putdown b19 ; !unstack b21 b10 ; !putdown b21 ; !unstack b12 b6 ; !putdown b12 ; !unstack b6 b16 ; !putdown b6 ; !unstack b16 b28 ; !putdown b16 ; !unstack b9 b25 ; !putdown b9 ; !unstack b25 b7 ; !putdown b25 ; !unstack b7 b17 ; !putdown b7 ; !unstack b17 b23 ; !putdown b17 ; !unstack b23 b30 ; !putdown b23 ; !pickup b30 ; !stack b30 b17 ; !unstack b18 b26 ; !stack b18 b30 ; !unstack b26 b2 ; !putdown b26 ; !unstack b2 b5 ; !putdown b2 ; !unstack b5 b1 ; !putdown b5 ; !unstack b1 b15 ; !putdown b1 ; !pickup b16 ; !stack b16 b1 ; !unstack b15 b13 ; !putdown b15 ; !unstack b13 b4 ; !stack b13 b28 ; !unstack b3 b8 ; !stack b3 b13 ; !unstack b8 b24 ; !stack b8 b7 ; !pickup b9 ; !stack b9 b8 ; !pickup b23 ; !stack b23 b9 ; !pickup b26 ; !stack b26 b23 ; !pickup b12 ; !stack b12 b26 ; !pickup b6 ; !stack b6 b12 ; !pickup b19 ; !stack b19 b3 ; !pickup b2 ; !stack b2 b19 ; !unstack b4 b11 ; !putdown b4 ; !pickup b11 ; !stack b11 b2 ; !unstack b24 b29 ; !putdown b24 ; !unstack b29 b14 ; !putdown b29 ; !unstack b14 b22 ; !stack b14 b18 ; !pickup b22 ; !stack b22 b4 ; !pickup b15 ; !stack b15 b22 ; !pickup b25 ; !stack b25 b15 ; !pickup b21 ; !stack b21 b25 ; !pickup b5 ; !stack b5 b21 ; !pickup b10 ; !stack b10 b5 ; !pickup b29 ; !stack b29 b14 ; !pickup b24 ; !stack b24 b29 ; !pickup b27 ; !stack b27 b24
+CASE bw_ran_100_1 first -
+STATS 1   326.0   326.0       1448       7899     0.566      0.592
+PLANS 1
+PLAN 326.0 | !unstack b92 b89 ; !putdown b92 ; !unstack b100 b95 ; !stack b100 b92 ; !unstack b89 b88 ; !putdown b89 ; !unstack b99 b90 ; !stack b99 b89 ; !unstack b90 b64 ; !putdown b90 ; !unstack b64 b63 ; !putdown b64 ; !unstack b63 b60 ; !putdown b63 ; !unstack b60 b49 ; !putdown b60 ; !unstack b49 b41 ; !putdown b49 ; !unstack b41 b21 ; !putdown b41 ; !unstack b21 b19 ; !putdown b21 ; !unstack b19 b17 ; !putdown b19 ; !unstack b17 b15 ; !putdown b17 ; !unstack b15 b13 ; !putdown b15 ; !unstack b13 b11 ; !putdown b13 ; !unstack b11 b8 ; !putdown b11 ; !unstack b88 b77 ; !putdown b88 ; !unstack b95 b91 ; !putdown b95 ; !unstack b91 b87 ; !putdown b91 ; !unstack b87 b71 ; !putdown b87 ; !unstack b71 b55 ; !putdown b71 ; !unstack b55 b52 ; !putdown b55 ; !unstack b52 b34 ; !putdown b52 ; !unstack b34 b31 ; !putdown b34 ; !unstack b31 b26 ; !putdown b31 ; !unstack b98 b78 ; !putdown b98 ; !unstack b78 b70 ; !putdown b78 ; !unstack b70 b62 ; !putdown b70 ; !unstack b62 b51 ; !putdown b62 ; !unstack b51 b50 ; !putdown b51 ; !pickup b50 ; !stack b50 b49 ; !unstack b58 b38 ; !putdown b58 ; !unstack b85 b84 ; !putdown b85 ; !unstack b84 b69 ; !putdown b84 ; !unstack b69 b61 ; !putdown b69 ; !unstack b61 b56 ; !putdown b61 ; !unstack b56 b54 ; !putdown b56 ; !unstack b54 b28 ; !putdown b54 ; !unstack b86 b74 ; !putdown b86 ; !unstack b74 b66 ; !putdown b74 ; !unstack b66 b48 ; !stack b66 b63 ; !unstack b48 b43 ; !putdown b48 ; !unstack b43 b35 ; !putdown b43 ; !unstack b35 b24 ; !putdown b35 ; !unstack b97 b94 ; !putdown b97 ; !unstack b94 b80 ; !putdown b94 ; !unstack b80 b75 ; !stack b80 b66 ; !pickup b84 ; !stack b84 b80 ; !pickup b98 ; !stack b98 b84 ; !unstack b75 b44 ; !putdown b75 ; !unstack b44 b37 ; !putdown b44 ; !unstack b37 b36 ; !putdown b37 ; !unstack b36 b33 ; !putdown b36 ; !unstack b33 b22 ; !putdown b33 ; !pickup b28 ; !stack b28 b22 ; !unstack b93 b81 ; !putdown b93 ; !unstack b81 b76 ; !putdown b81 ; !unstack b76 b73 ; !putdown b76 ; !unstack b73 b57 ; !putdown b73 ; !unstack b57 b32 ; !putdown b57 ; !unstack b32 b30 ; !putdown b32 ; !unstack b30 b29 ; !putdown b30 ; !unstack b29 b20 ; !stack b29 b28 ; !pickup b31 ; !stack b31 b29 ; !pickup b37 ; !stack b37 b31 ; !unstack b20 b16 ; !putdown b20 ; !unstack b96 b67 ; !putdown b96 ; !unstack b67 b65 ; !putdown b67 ; !unstack b65 b53 ; !putdown b65 ; !unstack b53 b42 ; !putdown b53 ; !unstack b42 b39 ; !putdown b42 ; !unstack b39 b12 ; !stack b39 b37 ; !unstack b12 b10 ; !stack b12 b11 ; !pickup b20 ; !stack b20 b12 ; !pickup b52 ; !stack b52 b39 ; !pickup b69 ; !stack b69 b52 ; !pickup b70 ; !stack b70 b69 ; !unstack b10 b9 ; !putdown b10 ; !pickup b26 ; !stack b26 b10 ; !unstack b9 b4 ; !putdown b9 ; !unstack b4 b3 ; !putdown b4 ; !unstack b83 b82 ; !putdown b83 ; !unstack b82 b79 ; !putdown b82 ; !unstack b79 b72 ; !putdown b79 ; !unstack b72 b68 ; !stack b72 b70 ; !unstack b68 b59 ; !stack b68 b50 ; !pickup b75 ; !stack b75 b68 ; !pickup b93 ; !stack b93 b75 ; !pickup b86 ; !stack b86 b72 ; !pickup b87 ; !stack b87 b86 ; !pickup b88 ; !stack b88 b87 ; !unstack b59 b47 ; !putdown b59 ; !unstack b47 b46 ; !putdown b47 ; !unstack b46 b45 ; !putdown b46 ; !unstack b45 b40 ; !putdown b45 ; !unstack b40 b27 ; !putdown b40 ; !unstack b27 b25 ; !stack b27 b26 ; !pickup b35 ; !stack b35 b27 ; !pickup b41 ; !stack b41 b35 ; !pickup b57 ; !stack b57 b41 ; !pickup b62 ; !stack b62 b57 ; !pickup b67 ; !stack b67 b62 ; !pickup b71 ; !stack b71 b67 ; !pickup b82 ; !stack b82 b71 ; !pickup b90 ; !stack b90 b82 ; !unstack b25 b23 ; !putdown b25 ; !unstack b23 b18 ; !stack b23 b20 ; !unstack b18 b14 ; !stack b18 b16 ; !pickup b24 ; !stack b24 b18 ; !pickup b25 ; !stack b25 b24 ; !pickup b34 ; !stack b34 b25 ; !pickup b40 ; !stack b40 b34 ; !pickup b42 ; !stack b42 b40 ; !pickup b45 ; !stack b45 b42 ; !pickup b74 ; !stack b74 b45 ; !pickup b78 ; !stack b78 b74 ; !pickup b97 ; !stack b97 b78 ; !pickup b32 ; !stack b32 b23 ; !pickup b33 ; !stack b33 b32 ; !pickup b36 ; !stack b36 b33 ; !pickup b46 ; !stack b46 b36 ; !pickup b61 ; !stack b61 b46 ; !pickup b65 ; !stack b65 b61 ; !pickup b73 ; !stack b73 b65 ; !pickup b79 ; !stack b79 b73 ; !unstack b14 b7 ; !putdown b14 ; !unstack b7 b6 ; !putdown b7 ; !unstack b6 b5 ; !putdown b6 ; !unstack b5 b2 ; !stack b5 b4 ; !pickup b3 ; !stack b3 b2 ; !pickup b15 ; !stack b15 b3 ; !pickup b19 ; !stack b19 b15 ; !pickup b43 ; !stack b43 b19 ; !pickup b44 ; !stack b44 b43 ; !pickup b48 ; !stack b48 b44 ; !pickup b51 ; !stack b51 b48 ; !pickup b54 ; !stack b54 b51 ; !pickup b55 ; !stack b55 b54 ; !pickup b60 ; !stack b60 b55 ; !pickup b77 ; !stack b77 b60 ; !pickup b81 ; !stack b81 b77 ; !pickup b91 ; !stack b91 b81 ; !pickup b94 ; !stack b94 b91 ; !pickup b8 ; !stack b8 b5 ; !pickup b14 ; !stack b14 b8 ; !pickup b58 ; !stack b58 b14 ; !pickup b76 ; !stack b76 b58 ; !pickup b85 ; !stack b85 b76 ; !pickup b95 ; !stack b95 b85 ; !pickup b96 ; !stack b96 b95 ; !pickup b7 ; !stack b7 b6 ; !pickup b9 ; !stack b9 b7 ; !pickup b13 ; !stack b13 b9 ; !pickup b17 ; !stack b17 b13 ; !pickup b21 ; !stack b21 b17 ; !pickup b30 ; !stack b30 b21 ; !pickup b38 ; !stack b38 b30 ; !pickup b47 ; !stack b47 b38 ; !pickup b53 ; !stack b53 b47 ; !pickup b56 ; !stack b56 b53 ; !pickup b59 ; !stack b59 b56 ; !pickup b64 ; !stack b64 b59 ; !pickup b83 ; !stack b83 b64

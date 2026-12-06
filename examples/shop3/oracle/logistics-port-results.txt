@@ -1,0 +1,37 @@
+# The port on SHOP3's own logistics problems (host/run_logistics_sizes.py), compared with oracle/logistics-4.3.1.txt:
+# plan, cost and expansion count. PARTIAL. Sizes 20 and 25 are complete (20 of 20), size 30 has 9 of 10 (30-10 was
+# running when stopped); sizes 35 to 60 are not run, except 35-1 below. 29 of 29 results MATCH, none DIFFER.
+#
+# log-ran-35-1: the first run stopped with status=searching after 615 s at 2399 of SHOP3's 2725 expansions. That is
+# not a mismatch: the project budget in predicate.toml is 2,000,000 firings, about 600 s of this search, and it
+# stops a longer search unfinished. (Cause inferred from the timing, not confirmed.) The runner now asks for
+# 500,000,000 firings and labels such a run UNFINISHED; 35-1 was re-run with that, see the README for the result.
+log-ran-20-1 MATCH status=solved expansions=828/828 backtracks=972 seconds=74
+log-ran-20-2 MATCH status=solved expansions=1093/1093 backtracks=1434 seconds=118
+log-ran-20-3 MATCH status=solved expansions=876/876 backtracks=1056 seconds=79
+log-ran-20-4 MATCH status=solved expansions=701/701 backtracks=768 seconds=57
+log-ran-20-5 MATCH status=solved expansions=921/921 backtracks=1106 seconds=92
+log-ran-20-6 MATCH status=solved expansions=995/995 backtracks=1248 seconds=92
+log-ran-20-7 MATCH status=solved expansions=1037/1037 backtracks=1362 seconds=113
+log-ran-20-8 MATCH status=solved expansions=837/837 backtracks=978 seconds=72
+log-ran-20-9 MATCH status=solved expansions=870/870 backtracks=1060 seconds=83
+log-ran-20-10 MATCH status=solved expansions=894/894 backtracks=1092 seconds=82
+log-ran-25-1 MATCH status=solved expansions=1320/1320 backtracks=1754 seconds=183
+log-ran-25-2 MATCH status=solved expansions=1251/1251 backtracks=1652 seconds=161
+log-ran-25-3 MATCH status=solved expansions=1708/1708 backtracks=2534 seconds=277
+log-ran-25-4 MATCH status=solved expansions=1294/1294 backtracks=1768 seconds=167
+log-ran-25-5 MATCH status=solved expansions=1536/1536 backtracks=2156 seconds=222
+log-ran-25-6 MATCH status=solved expansions=1703/1703 backtracks=2514 seconds=294
+log-ran-25-7 MATCH status=solved expansions=1494/1494 backtracks=2092 seconds=204
+log-ran-25-8 MATCH status=solved expansions=1488/1488 backtracks=2124 seconds=208
+log-ran-25-9 MATCH status=solved expansions=1575/1575 backtracks=2258 seconds=218
+log-ran-25-10 MATCH status=solved expansions=1381/1381 backtracks=1928 seconds=184
+log-ran-30-1 MATCH status=solved expansions=2202/2202 backtracks=3368 seconds=430
+log-ran-30-2 MATCH status=solved expansions=2412/2412 backtracks=3868 seconds=535
+log-ran-30-3 MATCH status=solved expansions=2064/2064 backtracks=3096 seconds=395
+log-ran-30-4 MATCH status=solved expansions=1972/1972 backtracks=2948 seconds=385
+log-ran-30-5 MATCH status=solved expansions=2157/2157 backtracks=3228 seconds=389
+log-ran-30-6 MATCH status=solved expansions=2222/2222 backtracks=3384 seconds=446
+log-ran-30-7 MATCH status=solved expansions=1603/1603 backtracks=2262 seconds=260
+log-ran-30-8 MATCH status=solved expansions=2382/2382 backtracks=3678 seconds=510
+log-ran-30-9 MATCH status=solved expansions=2212/2212 backtracks=3368 seconds=447

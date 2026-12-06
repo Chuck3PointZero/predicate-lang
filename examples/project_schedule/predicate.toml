@@ -1,0 +1,6 @@
+[project]
+name = "project_schedule"
+
+[engine]
+focus = ["cpm"]
+budget = 100000

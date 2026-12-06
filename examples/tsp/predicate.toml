@@ -1,0 +1,7 @@
+[project]
+name = "tsp"
+
+[engine]
+# Phases run in this order: each module fires until its agenda is empty, then pops.
+focus = ["setup", "greedy", "improve", "exact", "report"]
+budget = 2000000

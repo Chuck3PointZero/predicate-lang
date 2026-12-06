@@ -1,0 +1,117 @@
+# Travelling salesman: vocabulary and the pure functions every phase shares.
+# Cities are numbered 0..n-1; every tour starts and ends at city 0.
+module vocab
+
+## The input: city names and integer coordinates.
+template Problem: state, input { names: list[str]; xy: list[list[int]] }
+
+template Metric: state { m: list[list[int]]; n: int }
+template Dist: state   { a: int; b: int; d: int }
+template Pair: state   { i: int; j: int }
+
+## The best complete tour found so far.
+template Incumbent: state {
+  order: list[int]
+  cost: int
+  source: str
+}
+
+## Nearest-neighbour construction in progress.
+template Build: state { last: int; order: list[int]; cost: int }
+
+## Branch and bound: a partial tour with an admissible lower bound on its completions.
+## `depth` = len(path), kept as a typed slot so tests on it run natively in CLIPS.
+template Partial: state { path: list[int]; depth: int; cost: int; bound: int }
+
+template ExactStarted: state {}
+
+template Optimal: state, output { tour: list[str]; cost: int; proved: bool; nodes: int }
+template Stats: state           { expanded: int; pruned: int }
+template Counted: state         { kind: str; path: list[int] }
+
+fn last(path: list[int]) -> int = path[len(path) - 1]
+
+## Cost of one step from the end of `path` to city c.
+fn step(m: list[list[int]], path: list[int], c: int) -> int = m[last(path)][c]
+
+fn unvisited(path: list[int], n: int) -> list[int] = [c for c in range(n) if c not in path]
+
+## One step of Prim's algorithm over `nodes`. The state is
+##   (in_tree, key, total): which nodes are in the tree, the cheapest edge from the tree
+##   to each node, and the weight of the tree so far.
+## Add the cheapest node outside the tree, then relax the other nodes' edges through it.
+fn prim_step(m: list[list[int]], nodes: list[int],
+             state: tuple[list[bool], list[int], int]) -> tuple[list[bool], list[int], int] =
+  let (in_tree, key, total) = state,
+      k = len(nodes),
+      u = min([(key[i], i) for i in range(k) if not in_tree[i]]).1
+  in ([in_tree[i] or i == u for i in range(k)],
+      [min(key[i], m[nodes[u]][nodes[i]]) for i in range(k)],
+      total + key[u])
+
+## Weight of a minimum spanning tree over `nodes`: start from the first node and take
+## len(nodes) - 1 Prim steps.
+fn spanning_tree_weight(m: list[list[int]], nodes: list[int]) -> int =
+  if len(nodes) < 2 then 0
+  else let start = ([i == 0 for i in range(len(nodes))], [m[nodes[0]][v] for v in nodes], 0),
+           (in_tree, key, total) = fold(range(len(nodes) - 1), start,
+                                        (state, step) => prim_step(m, nodes, state))
+       in total
+
+## The rest of the tour is a path from `last` through every city in `rest` back to city 0,
+## so it costs at least a spanning tree over `rest` plus the cheapest edge into `rest` and
+## the cheapest edge out of it.
+fn path_bound(m: list[list[int]], last: int, rest: list[int]) -> int =
+  if len(rest) == 0 then m[last][0]
+  else spanning_tree_weight(m, rest)
+       + min([m[last][u] for u in rest])
+       + min([m[u][0] for u in rest])
+
+## Admissible lower bound on any completion of `path`.
+fn lower_bound(m: list[list[int]], path: list[int], cost: int, n: int) -> int =
+  cost + path_bound(m, last(path), unvisited(path, n))
+
+test pred spanning_tree_weight {
+  spanning_tree_weight([[0, 10, 14, 10], [10, 0, 10, 14], [14, 10, 0, 10], [10, 14, 10, 0]],
+                       [0, 1, 2, 3]) == 30
+  spanning_tree_weight([[0, 3], [3, 0]], [0, 1]) == 3
+  spanning_tree_weight([[0]], [0]) == 0
+}
+
+## Children of a partial tour that can still beat `best`: [city, cost, bound] triples.
+fn children(m: list[list[int]], path: list[int], cost: int, n: int, best: int) -> list[list[int]] =
+  [k for k in [[c, cost + step(m, path, c), lower_bound(m, path + [c], cost + step(m, path, c), n)]
+                for c in range(n) if c not in path]
+     if k[2] < best]
+
+## Children ordered by descending bound (the best is asserted last, so expanded first).
+fn worst_first(kids: list[list[int]]) -> list[list[int]] =
+  [[k[1], k[2], k[0]] for k in reverse(sorted([[kid[2], kid[0], kid[1]] for kid in kids]))]
+
+fn tour_cost(m: list[list[int]], order: list[int]) -> int =
+  sum([m[order[i]][order[(i + 1) % len(order)]] for i in range(len(order))])
+
+## 2-opt: reversing order[i+1..j] replaces edges (i, i+1) and (j, j+1) by (i, j) and (i+1, j+1).
+fn gain(m: list[list[int]], o: list[int], i: int, j: int) -> int = (
+  m[o[i]][o[i + 1]] + m[o[j]][o[(j + 1) % len(o)]]
+  - m[o[i]][o[j]] - m[o[i + 1]][o[(j + 1) % len(o)]])
+
+fn two_opt(o: list[int], i: int, j: int) -> list[int] =
+  slice(o, 0, i + 1) + reverse(slice(o, i + 1, j + 1)) + slice(o, j + 1, len(o))
+
+fn names_of(names: list[str], order: list[int]) -> list[str] = [names[i] for i in order]
+
+test pred two_opt {
+  two_opt([0, 1, 2, 3, 4], 0, 3) == [0, 3, 2, 1, 4]
+  two_opt([0, 1, 2, 3, 4], 1, 4) == [0, 1, 4, 3, 2]
+}
+
+test pred tour_cost {
+  tour_cost([[0, 1, 2], [1, 0, 3], [2, 3, 0]], [0, 1, 2]) == 6
+}
+
+test pred lower_bound {
+  # unit square, side 10: the bound never exceeds the optimum (40)
+  lower_bound([[0, 10, 14, 10], [10, 0, 10, 14], [14, 10, 0, 10], [10, 14, 10, 0]], [0], 0, 4) <= 40
+  lower_bound([[0, 10, 14, 10], [10, 0, 10, 14], [14, 10, 0, 10], [10, 14, 10, 0]], [0, 1, 2, 3], 30, 4) == 40
+}

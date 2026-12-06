@@ -1,0 +1,71 @@
+## SHOP3's ordering example (shop3/examples/toy/ordering-example.lisp), domain AB, problems p1-p3.
+## Ordered and unordered task lists, one nested inside the other.
+##
+## (:operator (!a1 ?x) () () ((foo ?x)))     (:operator (!a2 ?x) () ((foo ?x)) ())
+## (:operator (!b1 ?x) (foo ?x) () ())       (:operator (!b2 ?x) () () ())
+## (:method (a-and-b ?x) () (:unordered (:unordered (!a1 ?x) (!a2 ?x)) (:ordered (!b1 ?x) (!b2 ?x))))
+## (:method (a ?x) () (:unordered (!a1 ?x) (!a2 ?x)))
+## (:method (b ?x) () (:ordered (!b1 ?x) (!b2 ?x)))
+module derive
+use vocab.*
+
+rule ab_a_and_b
+when
+  Head(plan: p, domain: "ab", task: t, name: "a-and-b", args: xs)
+then
+  assert Option(plan: p, task: t, group: "{t}/a-and-b", brank: [1.0], rootkind: "unordered",
+                subs: [("unordered", "", [], [], [0], false, false),
+                       ("task", "!a1", xs, [], [0, 0], true, false),
+                       ("task", "!a2", xs, [], [0, 1], true, false),
+                       ("ordered", "", [], [], [1], false, false),
+                       ("task", "!b1", xs, [], [1, 0], true, false),
+                       ("task", "!b2", xs, [], [1, 1], false, false)])
+end
+
+rule ab_a
+when
+  Head(plan: p, domain: "ab", task: t, name: "a", args: xs)
+then
+  assert Option(plan: p, task: t, group: "{t}/a", brank: [1.0], rootkind: "unordered",
+                subs: par_subs([("!a1", xs, []), ("!a2", xs, [])]))
+end
+
+rule ab_b
+when
+  Head(plan: p, domain: "ab", task: t, name: "b", args: xs)
+then
+  assert Option(plan: p, task: t, group: "{t}/b", brank: [1.0], subs: seq_subs([("!b1", xs, []), ("!b2", xs, [])]))
+end
+
+rule ab_a1
+when
+  Head(plan: p, domain: "ab", task: t, name: "!a1", args: xs, nums: ns)
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [0.0], kind: "op", oname: "!a1",
+                oargs: xs, onums: ns, adds: [("foo", [xs[0]], none)])
+end
+
+rule ab_a2
+when
+  Head(plan: p, domain: "ab", task: t, name: "!a2", args: xs, nums: ns)
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [0.0], kind: "op", oname: "!a2",
+                oargs: xs, onums: ns, dels: [("foo", [xs[0]], none)])
+end
+
+rule ab_b1
+when
+  Head(plan: p, domain: "ab", task: t, name: "!b1", args: xs, nums: ns)
+  Holds(plan: p, pred: "foo", n: 1, a0: == xs[0], seq: q, deleted: none)
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [newest(q)], kind: "op", oname: "!b1",
+                oargs: xs, onums: ns)
+end
+
+rule ab_b2
+when
+  Head(plan: p, domain: "ab", task: t, name: "!b2", args: xs, nums: ns)
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [0.0], kind: "op", oname: "!b2",
+                oargs: xs, onums: ns)
+end

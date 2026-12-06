@@ -1,0 +1,42 @@
+# Phase 1: distances and 2-opt index pairs from the coordinates.
+module setup (strategy: breadth)
+use vocab.*
+
+extern python "ext.geometry" {
+  fn matrix(xy: list[list[int]]) -> list[list[int]]
+}
+
+rule metric
+  salience sense
+when
+  Problem(xy: xy)
+then
+  assert Metric(m: matrix(xy), n: len(xy)) keep
+end
+
+rule distances
+when
+  Metric(m: m, n: n)
+then
+  for i in range(n) {
+    for j in range(n) {
+      if i != j {
+        assert Dist(a: i, b: j, d: m[i][j]) keep
+      }
+    }
+  }
+end
+
+## Index pairs for 2-opt: i < j - 1, never both ends of the tour (city 0 stays first).
+rule pairs
+when
+  Metric(n: n)
+then
+  for i in range(n) {
+    for j in range(n) {
+      if j > i + 1 and not (i == 0 and j == n - 1) {
+        assert Pair(i: i, j: j) keep
+      }
+    }
+  }
+end

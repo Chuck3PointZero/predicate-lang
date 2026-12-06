@@ -1,0 +1,110 @@
+## Vocabulary for a hierarchical task network (HTN) planner.
+##
+## A task is either primitive (an Operator, which costs something and is a step of the plan) or
+## compound (decomposed by one of its Methods). A Method is an ordered list of subtasks plus a cost
+## of its own; several methods may compete for the same task. The library is data (domain/).
+## Preconditions (`Requires`) are checked against the world as it is at the start.
+module vocab
+
+## --- the task library (content) ---
+
+## A primitive task: one step of the final plan.
+template Operator: state {
+  name: str
+  cost: int
+  key (name)
+}
+
+## One way to decompose the compound task `task` into `subs` ordered subtasks (see Sub).
+template Method: state {
+  id:   str
+  task: str
+  cost: int = 0
+  subs: int
+  key (id)
+}
+
+## The `seq`th subtask of a method, counting from 1. A subtask is an operator or a compound task.
+template Sub: state {
+  method: str
+  seq:    int
+  task:   str
+  key (method, seq)
+}
+
+## A condition that must hold for an operator or a method to be usable.
+template Requires: state {
+  target: str
+  cond:   str
+}
+
+## --- the world and the request ---
+
+template Holds: state, input {
+  cond: str
+  key (cond)
+}
+
+## Ask for a task to be planned.
+template Goal: state, input {
+  id:   str
+  task: str
+  key (id)
+}
+
+## --- derived ---
+
+template Unmet: state, output {
+  target: str
+  cond:   str
+}
+
+## An operator or method whose preconditions all hold.
+template Usable: state, output {
+  target: str
+}
+
+## Cost of a method's first `k` subtasks, plus the method's own cost. When `k` is the method's
+## last subtask, this is the cost of using the method.
+template Prefix: state, output {
+  method: str
+  k:      int
+  cost:   int
+  key (method, k)
+}
+
+## The cheapest known cost to carry out a task, and how: `via` is the method, or "" for an operator.
+## Improved in place until nothing is cheaper.
+template Cost: state, output {
+  task: str
+  cost: int
+  via:  str
+  key (task)
+}
+
+## --- the answer ---
+
+## A node of the decomposition tree for a goal. `path` names its position: the root is "1" and the
+## kth subtask of the node at path p is "p.(100+k)". Fixed width, so paths sort in plan order.
+template Node: state, output {
+  goal: str
+  path: str
+  task: str
+  via:  str
+  key (goal, path)
+}
+
+## A primitive step of the plan. Sorted by `path`, these are the plan in execution order.
+template PlanStep: state, output {
+  goal: str
+  path: str
+  op:   str
+  key (goal, path)
+}
+
+template Impossible: state, output {
+  goal: str
+  task: str
+}
+
+fn child_path(p: str, k: int) -> str = "{p}.{100 + k}"

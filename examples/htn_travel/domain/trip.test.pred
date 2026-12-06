@@ -1,0 +1,86 @@
+use vocab.*
+
+test "with plenty of money: passport, then bus, train, flight, train (30 + 8 + 20 + 60 + 25)" {
+  given { Goal(id: "g", tasks: ["trip_to_CITY"], state: ["at:HOME"], money: 300) }
+  run
+  expect Plan(goal: "g", cost: 143, money: 195, state: ["at:CITY", "has:passport"])
+  expect Trace(goal: "g", step: "op:get_passport")
+  expect Trace(goal: "g", step: "op:flight_APT_E_APT_W")
+  expect no Trace(goal: "g", step: "op:buy_pass")
+}
+
+test "a little short for single fares, the day pass makes the flight affordable" {
+  given {
+    Goal(id: "tight", tasks: ["trip_to_CITY"], state: ["at:HOME"], money: 103)
+    Goal(id: "enough", tasks: ["trip_to_CITY"], state: ["at:HOME"], money: 105)
+  }
+  run
+  ## single fares: passport 10 + bus 3 + train 6 + flight 80 + train 6 = 105. With the pass: 10 + 12 + 80 = 102,
+  ## and the rides are free, at the price of 2 minutes
+  expect Plan(goal: "enough", cost: 143, money: 0)
+  expect Plan(goal: "tight", cost: 145, money: 1)
+  expect Trace(goal: "tight", step: "op:buy_pass")
+  expect Trace(goal: "tight", step: "op:bus_HOME_STN_pass")
+  expect Trace(goal: "tight", step: "op:train_STN_APT_E_pass")
+  expect no Trace(goal: "enough", step: "op:buy_pass")
+}
+
+test "below that the flight is out of reach and the coach takes over" {
+  given { Goal(id: "g", tasks: ["trip_to_CITY"], state: ["at:HOME"], money: 101) }
+  run
+  ## bus 3 + train 6 + coach 20 = 29 money; 8 + 20 + 130 = 158 minutes
+  expect Plan(goal: "g", cost: 158, money: 72)
+  expect Trace(goal: "g", step: "op:coach_APT_E_CITY")
+  expect no Trace(goal: "g", step: "op:flight_APT_E_APT_W")
+}
+
+test "with even less, the bus gives way to walking" {
+  given { Goal(id: "g", tasks: ["trip_to_CITY"], state: ["at:HOME"], money: 27) }
+  run
+  ## foot 12 + train 20 + coach 130 = 162, paying 6 + 20 = 26
+  expect Plan(goal: "g", cost: 162, money: 1)
+  expect Trace(goal: "g", step: "op:foot_HOME_STN")
+}
+
+test "with almost nothing, the free drive is the only way" {
+  given { Goal(id: "g", tasks: ["trip_to_CITY"], state: ["at:HOME"], money: 25) }
+  run
+  expect Plan(goal: "g", cost: 300, money: 25)
+  expect Trace(goal: "g", step: "op:drive_HOME_CITY")
+}
+
+test "the passport has to be got at home, before leaving: travelling without preparing cannot fly" {
+  given {
+    Goal(id: "prepared", tasks: ["trip_to_CITY"], state: ["at:HOME"], money: 300)
+    Goal(id: "unprepared", tasks: ["reach_CITY"], state: ["at:HOME"], money: 300)
+  }
+  run
+  expect Plan(goal: "prepared", cost: 143)
+  expect Plan(goal: "unprepared", cost: 158)
+  expect no Trace(goal: "unprepared", step: "op:flight_APT_E_APT_W")
+}
+
+test "starting part-way, with a passport and a pass in hand" {
+  given { Goal(id: "g", tasks: ["reach_CITY"], state: ["at:STN", "has:passport", "has:pass"], money: 100) }
+  run
+  ## train 20 + flight 60 + train 25, the rides free: only the flight is paid for
+  expect Plan(goal: "g", cost: 105, money: 20, state: ["at:CITY", "has:pass", "has:passport"])
+}
+
+test "being there already costs nothing" {
+  given { Goal(id: "g", tasks: ["reach_HOME"], state: ["at:HOME"], money: 0) }
+  run
+  expect Plan(goal: "g", cost: 0, money: 0)
+}
+
+test "a place nobody can reach is reported" {
+  given { Goal(id: "g", tasks: ["reach_MARS"], state: ["at:HOME"], money: 300) }
+  run
+  expect Impossible(goal: "g")
+}
+
+test "legs are one way: you cannot go back" {
+  given { Goal(id: "g", tasks: ["reach_HOME"], state: ["at:CITY"], money: 300) }
+  run
+  expect Impossible(goal: "g")
+}

@@ -1,0 +1,186 @@
+## Expected results taken from SHOP3's own repository (file names in each test's comment); the
+## host-driven checks in tests/test_shop3_port.py add plan order, cost and expansions.
+use vocab.*
+
+## examples/toy/basic-example.txt (a SHOP2 1.0 transcript kept in the SHOP3 repo): plan
+## ((!DROP BANJO) (!PICKUP KIWI)), cost 2.0.
+test "basic-example: swap banjo for kiwi" {
+  given {
+    PlanRequest(plan: "b1", domain: "basic", tasks: [("swap", ["banjo", "kiwi"], [])],
+                init: [("have", ["banjo"], none)])
+  }
+  run
+  expect quiescent
+  expect Plan(plan: "b1", status: "solved", found: 1)
+  expect Solution(plan: "b1", n: 1, ops: [(2, "!drop", ["banjo"], [], 1.0), (3, "!pickup", ["kiwi"], [], 1.0)])
+  expect Holds(plan: "b1", pred: "have", args: ["kiwi"], deleted: none)
+  expect no Holds(plan: "b1", pred: "have", args: ["banjo"], deleted: none)
+}
+
+## Not an oracle (my own case): branch 2 of swap applies only when branch 1 does not.
+test "swap: only the kiwi is held, so branch 2 applies" {
+  given {
+    PlanRequest(plan: "b2", domain: "basic", tasks: [("swap", ["banjo", "kiwi"], [])],
+                init: [("have", ["kiwi"], none)])
+  }
+  run
+  expect Solution(plan: "b2", n: 1, ops: [(2, "!drop", ["kiwi"], [], 1.0), (3, "!pickup", ["banjo"], [], 1.0)])
+}
+
+test "swap: neither is held, so no plan exists" {
+  given {
+    PlanRequest(plan: "b3", domain: "basic", tasks: [("swap", ["banjo", "kiwi"], [])], init: [])
+  }
+  run
+  expect Plan(plan: "b3", status: "failed")
+  expect no Solution(plan: "b3")
+}
+
+## tests/sort-by-tests.lisp, sort-lowest-first: the first plan is (!choose-alt a).
+test "sort-by: lowest value first" {
+  given {
+    PlanRequest(plan: "s1", domain: "sort_by", tasks: [("sorting", [], [])],
+                init: [("alt", ["a"], 1.0), ("alt", ["b"], 2.0), ("alt", ["c"], 3.0)])
+  }
+  run
+  expect Solution(plan: "s1", n: 1, ops: [(2, "!choose-alt", ["a"], [], 1.0)])
+  expect Plan(plan: "s1", status: "solved", found: 1)
+}
+
+## tests/sort-by-tests.lisp, sort-highest-first (#'>): the first plan is (!choose-alt c).
+test "sort-by #'>: highest value first" {
+  given {
+    PlanRequest(plan: "s2", domain: "sort_by_highest", tasks: [("sorting", [], [])],
+                init: [("alt", ["a"], 1.0), ("alt", ["b"], 2.0), ("alt", ["c"], 3.0)])
+  }
+  run
+  expect Solution(plan: "s2", n: 1, ops: [(2, "!choose-alt", ["c"], [], 1.0)])
+}
+
+## tests/plan-num-limit-tests.lisp, sort-all: three plans, a, b, c in that order.
+test "sort-by :all finds a, b, c in that order" {
+  given {
+    PlanRequest(plan: "s3", domain: "sort_by", tasks: [("sorting", [], [])],
+                init: [("alt", ["a"], 1.0), ("alt", ["b"], 2.0), ("alt", ["c"], 3.0)], mode: "all")
+  }
+  run
+  expect Plan(plan: "s3", status: "solved", found: 3)
+  expect Solution(plan: "s3", n: 1, ops: [(2, "!choose-alt", ["a"], [], 1.0)])
+  expect Solution(plan: "s3", n: 2, ops: [(2, "!choose-alt", ["b"], [], 1.0)])
+  expect Solution(plan: "s3", n: 3, ops: [(2, "!choose-alt", ["c"], [], 1.0)])
+}
+
+## plan-num-limit-tests.lisp, sort-first-limit-2: two plans, a then b.
+test "sort-by :first with a plan limit of 2" {
+  given {
+    PlanRequest(plan: "s4", domain: "sort_by", tasks: [("sorting", [], [])],
+                init: [("alt", ["a"], 1.0), ("alt", ["b"], 2.0), ("alt", ["c"], 3.0)], limit: 2)
+  }
+  run
+  expect Plan(plan: "s4", status: "solved", found: 2)
+  expect Solution(plan: "s4", n: 2, ops: [(2, "!choose-alt", ["b"], [], 1.0)])
+  expect no Solution(plan: "s4", n: 3)
+}
+
+## plan-num-limit-tests.lisp, sort-first-limit-5: only three plans exist, so three are returned.
+test "sort-by :first with a limit larger than the number of plans" {
+  given {
+    PlanRequest(plan: "s5", domain: "sort_by", tasks: [("sorting", [], [])],
+                init: [("alt", ["a"], 1.0), ("alt", ["b"], 2.0), ("alt", ["c"], 3.0)], limit: 5)
+  }
+  run
+  expect Plan(plan: "s5", status: "solved", found: 3)
+}
+
+## examples/axiom-else-bug.lisp, is-domain-ok and testing-labeled-axioms: ((!OPERATOR) 1.0), and
+## the error-signalling second branch is not reached.
+test "axiom branches: the first true branch wins" {
+  given {
+    PlanRequest(plan: "x1", domain: "axiom_else", tasks: [("simple-test", [], [])])
+    PlanRequest(plan: "x2", domain: "axiom_else", tasks: [("test", [], [])])
+  }
+  run
+  expect Solution(plan: "x1", n: 1, ops: [(2, "!operator", [], [], 1.0)])
+  expect Solution(plan: "x2", n: 1, ops: [(2, "!operator", [], [], 1.0)])
+  expect no Reached(plan: "x1")
+  expect no Reached(plan: "x2")
+}
+
+## tests/misc.lisp, check-bad-backtrack-domain: with (bar 22) a plan is found (here: the empty plan,
+## the method's task list being empty); with an empty state there is none, and the error branch of
+## foo is never reached.
+test "test-backtrack: a plan with (bar 22)" {
+  given {
+    PlanRequest(plan: "k1", domain: "backtrack", tasks: [("example-with-backtrack", [], [2.0])],
+                init: [("bar", [], 22.0)])
+  }
+  run
+  expect Plan(plan: "k1", status: "solved", found: 1)
+  expect Solution(plan: "k1", n: 1, ops: [])
+  expect no Reached(plan: "k1")
+}
+
+test "test-backtrack: no plan from an empty state, and the error branch is not reached" {
+  given {
+    PlanRequest(plan: "k2", domain: "backtrack", tasks: [("example-with-backtrack", [], [2.0])], init: [])
+  }
+  run
+  expect Plan(plan: "k2", status: "failed")
+  expect no Reached(plan: "k2")
+}
+
+# ---- stage 2: results SHOP3 4.3.1 printed (oracle/cases-4.3.1.txt) -------------------------------
+
+## toy/ordering-example.lisp, problem p1: three plans, in this order.
+test "ordering-example p1: unordered lists give three plans" {
+  given {
+    PlanRequest(plan: "u1", domain: "ab", tasks: [("a-and-b", ["smurf"], [])], mode: "all")
+  }
+  run
+  expect Plan(plan: "u1", status: "solved", found: 3)
+  expect Solution(plan: "u1", n: 1, cost: 4.0)
+  expect Solution(plan: "u1", n: 3, cost: 4.0,
+                  ops: [(2, "!a2", ["smurf"], [], 1.0), (3, "!a1", ["smurf"], [], 1.0),
+                        (4, "!b1", ["smurf"], [], 1.0), (5, "!b2", ["smurf"], [], 1.0)])
+  expect no Solution(plan: "u1", n: 4)
+}
+
+## The same problem with foo already true: nine plans.
+test "ordering-example p3: nine plans" {
+  given {
+    PlanRequest(plan: "u3", domain: "ab", tasks: [("a-and-b", ["smurf"], [])],
+                init: [("foo", ["smurf"], none)], mode: "all")
+  }
+  run
+  expect Plan(plan: "u3", status: "solved", found: 9)
+}
+
+## toy/test-immediate.lisp: the :immediate !!op1 fails until !!op2 has run, so the other task goes first.
+test "test-immediate: a failing immediate task makes the planner try the other one" {
+  given {
+    PlanRequest(plan: "i1", domain: "test_immediate", tasks: [("t1", [], []), ("t2", [], [])], root: "unordered")
+  }
+  run
+  expect Plan(plan: "i1", status: "solved", found: 1)
+  expect Solution(plan: "i1", n: 1, cost: 2.0, ops: [])
+}
+
+## An empty method tail becomes SHOP3's internal no-op: it costs nothing and is not in the plan.
+test "empty tail: the plan has the operators only, and the no-op costs 0" {
+  given {
+    PlanRequest(plan: "e1", domain: "empties", tasks: [("top", [], [])])
+  }
+  run
+  expect Solution(plan: "e1", n: 1, cost: 2.0, ops: [(2, "!a", [], [], 1.0), (5, "!b", [], [], 1.0)])
+}
+
+## A protection that an operator would violate makes that operator inapplicable.
+test "protection: spoiling a protected atom is not allowed" {
+  given {
+    PlanRequest(plan: "q1", domain: "prot", tasks: [("violated", [], [])], init: [("x", [], none)])
+    PlanRequest(plan: "q2", domain: "prot", tasks: [("guarded", [], [])], init: [("x", [], none)])
+  }
+  run
+  expect Plan(plan: "q1", status: "failed")
+  expect Plan(plan: "q2", status: "solved", found: 1)
+}

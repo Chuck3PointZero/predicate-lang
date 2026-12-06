@@ -1,0 +1,59 @@
+## $RESTAURANT (Schank & Abelson 1977, ch. 3), as content for the generic machinery.
+## Tracks: table_service (default) and fast_food (pay at the counter, before eating).
+module restaurant
+use vocab.*
+
+facts restaurant_script @id(RS) @src("Schank & Abelson 1977, ch. 3") {
+  Script(name: "restaurant", main_role: "customer", default_track: "table_service", first_scene: "entering")
+  Header(script: "restaurant", action: "go", object: "restaurant")
+  Header(script: "restaurant", action: "enter", object: "restaurant")
+  TrackCue(script: "restaurant", action: "order_at_counter", track: "fast_food")
+  Completes(script: "restaurant", action: "leave")
+}
+
+facts restaurant_scenes @id(RS) {
+  Scene(script: "restaurant", name: "entering", order: 1, main_action: "enter", main_role: "customer")
+  Scene(script: "restaurant", name: "ordering", order: 2, main_action: "order", main_role: "customer")
+  Scene(script: "restaurant", name: "eating",   order: 3, main_action: "eat",   main_role: "customer")
+  Scene(script: "restaurant", name: "exiting",  order: 4, main_action: "leave", main_role: "customer")
+}
+
+facts restaurant_actions @id(RS) {
+  SceneAction(script: "restaurant", scene: "entering", action: "go",               actor_role: "customer")
+  SceneAction(script: "restaurant", scene: "entering", action: "enter",            actor_role: "customer")
+  SceneAction(script: "restaurant", scene: "entering", action: "sit",              actor_role: "customer", prop: "table")
+  SceneAction(script: "restaurant", scene: "ordering", action: "read_menu",        actor_role: "customer", prop: "menu")
+  SceneAction(script: "restaurant", scene: "ordering", action: "order",            actor_role: "customer", prop: "food")
+  SceneAction(script: "restaurant", scene: "ordering", action: "take_order",       actor_role: "waiter",   track: "table_service")
+  SceneAction(script: "restaurant", scene: "ordering", action: "cook",             actor_role: "cook",     prop: "food")
+  SceneAction(script: "restaurant", scene: "ordering", action: "order_at_counter", actor_role: "customer", prop: "food")
+  SceneAction(script: "restaurant", scene: "ordering", action: "pay",              actor_role: "customer", prop: "money", track: "fast_food")
+  SceneAction(script: "restaurant", scene: "eating",   action: "serve",            actor_role: "waiter",   prop: "food", track: "table_service")
+  SceneAction(script: "restaurant", scene: "eating",   action: "eat",              actor_role: "customer", prop: "food")
+  SceneAction(script: "restaurant", scene: "exiting",  action: "ask_check",        actor_role: "customer", track: "table_service")
+  SceneAction(script: "restaurant", scene: "exiting",  action: "bring_check",      actor_role: "waiter",   prop: "check", track: "table_service")
+  SceneAction(script: "restaurant", scene: "exiting",  action: "tip",              actor_role: "customer", prop: "money", track: "table_service")
+  SceneAction(script: "restaurant", scene: "exiting",  action: "pay",              actor_role: "customer", prop: "check", track: "table_service")
+  SceneAction(script: "restaurant", scene: "exiting",  action: "leave",            actor_role: "customer")
+}
+
+facts restaurant_roles_props @id(RS) {
+  RoleDef(script: "restaurant", role: "customer")
+  RoleDef(script: "restaurant", role: "waiter")
+  RoleDef(script: "restaurant", role: "cook")
+  RoleDef(script: "restaurant", role: "cashier")
+  PropDef(script: "restaurant", prop: "table")
+  PropDef(script: "restaurant", prop: "menu")
+  PropDef(script: "restaurant", prop: "food")
+  PropDef(script: "restaurant", prop: "check")
+  PropDef(script: "restaurant", prop: "money")
+}
+
+facts restaurant_conditions @id(RS) {
+  EntryCond(script: "restaurant", cond: "customer is hungry")
+  EntryCond(script: "restaurant", cond: "customer has money")
+  Result(script: "restaurant", cond: "customer has less money")
+  Result(script: "restaurant", cond: "owner has more money")
+  Result(script: "restaurant", cond: "customer is not hungry")
+  Requires(script: "restaurant", action: "leave", needs: "pay", why: "a customer pays before leaving")
+}

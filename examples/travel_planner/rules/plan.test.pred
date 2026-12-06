@@ -1,0 +1,230 @@
+use vocab.*
+
+test "the cheapest chain of legs is found, not the cheapest first leg" {
+  given {
+    Holds(agent: "ann", cond: "at HOME")
+    Holds(agent: "ann", cond: "has money")
+    Goal(id: "trip", agent: "ann", cond: "at CITY")
+  }
+  run
+  ## bus 8 + train 20 + flight 90 + train 25 = 143; the taxi route is 35 + 90 + 25 = 150
+  expect Cost(root: "trip", cond: "at CITY", cost: 143, via: "train_aptW_city")
+  expect Cost(root: "trip", cond: "at APT_W", cost: 118, via: "flight_aptE_aptW")
+  expect Cost(root: "trip", cond: "at APT_E", cost: 28, via: "train_stn_aptE")
+  expect Cost(root: "trip", cond: "at STN", cost: 8, via: "bus_home_stn")
+}
+
+test "a script's need becomes a subgoal, giving a tree of plans" {
+  given {
+    Holds(agent: "ann", cond: "at HOME")
+    Holds(agent: "ann", cond: "has money")
+    Goal(id: "trip", agent: "ann", cond: "at CITY")
+  }
+  run
+  expect Plan(goal: "trip", script: "train_aptW_city")
+  expect Plan(goal: "trip/at APT_W", script: "flight_aptE_aptW")
+  expect Plan(goal: "trip/at APT_W/at APT_E", script: "train_stn_aptE")
+  expect Plan(goal: "trip/at APT_W/at APT_E/at STN", script: "bus_home_stn")
+  expect Goal(id: "trip/at APT_W", parent: "trip", root: "trip")
+  ## nothing to plan for what already holds
+  expect no Goal(id: "trip/at APT_W/at APT_E/at STN/at HOME")
+  expect Waiting(goal: "trip")
+  expect no Waiting(goal: "trip/at APT_W/at APT_E/at STN")
+}
+
+test "only the innermost, ready leg offers an action" {
+  given {
+    Holds(agent: "ann", cond: "at HOME")
+    Holds(agent: "ann", cond: "has money")
+    Goal(id: "trip", agent: "ann", cond: "at CITY")
+  }
+  run
+  expect Next(root: "trip", goal: "trip/at APT_W/at APT_E/at STN", seq: 1, action: "board")
+  expect no Next(goal: "trip")
+  expect no Next(goal: "trip/at APT_W")
+}
+
+test "the whole trip is followed leg by leg, and the agent ends up there" {
+  given {
+    Holds(agent: "ann", cond: "at HOME")
+    Holds(agent: "ann", cond: "has money")
+    Goal(id: "trip", agent: "ann", cond: "at CITY")
+  }
+  run
+  hook report { Reported(goal: "trip/at APT_W/at APT_E/at STN", action: "board") }
+  hook report { Reported(goal: "trip/at APT_W/at APT_E/at STN", action: "ride") }
+  expect no Holds(agent: "ann", cond: "at STN")
+  hook report { Reported(goal: "trip/at APT_W/at APT_E/at STN", action: "alight") }
+  ## the bus leg is complete: the world moved, and the next leg is ready
+  expect Holds(agent: "ann", cond: "at STN")
+  expect no Holds(agent: "ann", cond: "at HOME")
+  expect Next(root: "trip", goal: "trip/at APT_W/at APT_E", seq: 1, action: "board")
+  hook report { Reported(goal: "trip/at APT_W/at APT_E", action: "board") }
+  hook report { Reported(goal: "trip/at APT_W/at APT_E", action: "ride") }
+  hook report { Reported(goal: "trip/at APT_W/at APT_E", action: "alight") }
+  expect Holds(agent: "ann", cond: "at APT_E")
+  expect no Holds(agent: "ann", cond: "at STN")
+  expect Next(root: "trip", goal: "trip/at APT_W", seq: 1, action: "check_in")
+  hook report { Reported(goal: "trip/at APT_W", action: "check_in") }
+  hook report { Reported(goal: "trip/at APT_W", action: "board") }
+  hook report { Reported(goal: "trip/at APT_W", action: "fly") }
+  expect Next(root: "trip", goal: "trip/at APT_W", seq: 4, action: "deplane")
+  hook report { Reported(goal: "trip/at APT_W", action: "deplane") }
+  expect Holds(agent: "ann", cond: "at APT_W")
+  hook report { Reported(goal: "trip", action: "board") }
+  hook report { Reported(goal: "trip", action: "ride") }
+  expect no Achieved(goal: "trip")
+  hook report { Reported(goal: "trip", action: "alight") }
+  expect Holds(agent: "ann", cond: "at CITY")
+  expect no Holds(agent: "ann", cond: "at APT_W")
+  expect Achieved(goal: "trip", agent: "ann", cond: "at CITY")
+  expect Plan(goal: "trip", status: "complete")
+  expect no Next(root: "trip")
+}
+
+test "without money the flight is unusable and the coach route wins" {
+  given {
+    Holds(agent: "ann", cond: "at HOME")
+    Goal(id: "trip", agent: "ann", cond: "at CITY")
+  }
+  run
+  expect Unmet(root: "trip", script: "flight_aptE_aptW", cond: "has money")
+  expect no Usable(root: "trip", script: "flight_aptE_aptW")
+  ## bus 8 + train 20 + coach 130 = 158, against driving at 300
+  expect Cost(root: "trip", cond: "at CITY", cost: 158, via: "coach_aptE_city")
+}
+
+test "a cancelled script is dropped and the cheaper remainder is found" {
+  given {
+    Holds(agent: "ann", cond: "at HOME")
+    Holds(agent: "ann", cond: "has money")
+    Goal(id: "trip", agent: "ann", cond: "at CITY")
+  }
+  run
+  hook report { Reported(goal: "trip/at APT_W/at APT_E/at STN", action: "board", ok: false) }
+  expect Unavailable(script: "bus_home_stn")
+  expect Epoch(root: "trip", n: 2)
+  ## walk 12 + train 20 + flight 90 + train 25 = 147
+  expect Cost(root: "trip", epoch: 2, cond: "at CITY", cost: 147, via: "train_aptW_city")
+  expect Plan(goal: "trip/at APT_W/at APT_E/at STN", script: "walk_home_stn", epoch: 2)
+  expect Next(root: "trip", goal: "trip/at APT_W/at APT_E/at STN", seq: 1, action: "walk")
+}
+
+test "a mid-trip failure replans from where the agent now is" {
+  given {
+    Holds(agent: "ann", cond: "at HOME")
+    Holds(agent: "ann", cond: "has money")
+    Goal(id: "trip", agent: "ann", cond: "at CITY")
+  }
+  run
+  hook report { Reported(goal: "trip/at APT_W/at APT_E/at STN", action: "board") }
+  hook report { Reported(goal: "trip/at APT_W/at APT_E/at STN", action: "ride") }
+  hook report { Reported(goal: "trip/at APT_W/at APT_E/at STN", action: "alight") }
+  hook report { Reported(goal: "trip/at APT_W/at APT_E", action: "board") }
+  hook report { Reported(goal: "trip/at APT_W/at APT_E", action: "ride") }
+  hook report { Reported(goal: "trip/at APT_W/at APT_E", action: "alight") }
+  hook report { Reported(goal: "trip/at APT_W", action: "check_in") }
+  hook report { Reported(goal: "trip/at APT_W", action: "board") }
+  ## the flight is cancelled before take-off
+  hook report { Reported(goal: "trip/at APT_W", action: "fly", ok: false) }
+  expect Unavailable(script: "flight_aptE_aptW")
+  expect Epoch(root: "trip", n: 2)
+  expect Holds(agent: "ann", cond: "at APT_E")
+  ## the coach from the airport is all that is left: 130, from where she stands
+  expect Cost(root: "trip", epoch: 2, cond: "at CITY", cost: 130, via: "coach_aptE_city")
+  expect Plan(goal: "trip", script: "coach_aptE_city", epoch: 2)
+  expect Next(root: "trip", goal: "trip", seq: 1, action: "board")
+  ## the old tree is gone: no leftover subgoals, plans, or progress
+  expect no Goal(id: "trip/at APT_W")
+  expect no Plan(epoch: 1)
+  expect no Done(epoch: 1)
+  expect no Cost(epoch: 1)
+}
+
+test "a trip with no route reports it" {
+  given {
+    Holds(agent: "ann", cond: "at HOME")
+    Goal(id: "trip", agent: "ann", cond: "at MARS")
+  }
+  run
+  expect NoPlan(goal: "trip", cond: "at MARS")
+  expect no Plan(goal: "trip")
+}
+
+test "a goal that already holds needs no plan" {
+  given {
+    Holds(agent: "ann", cond: "at CITY")
+    Goal(id: "trip", agent: "ann", cond: "at CITY")
+  }
+  run
+  expect Achieved(goal: "trip", agent: "ann", cond: "at CITY")
+  expect no Plan(goal: "trip")
+  expect no NoPlan(goal: "trip")
+}
+
+test "a failure is global: every trip that planned to use the script replans" {
+  given {
+    Holds(agent: "ann", cond: "at HOME")
+    Holds(agent: "ann", cond: "has money")
+    Holds(agent: "bob", cond: "at HOME")
+    Goal(id: "ann_trip", agent: "ann", cond: "at CITY")
+    Goal(id: "bob_trip", agent: "bob", cond: "at CITY")
+  }
+  run
+  expect Cost(root: "ann_trip", cond: "at CITY", cost: 143)
+  expect Cost(root: "bob_trip", cond: "at CITY", cost: 158)
+  hook report { Reported(goal: "ann_trip/at APT_W/at APT_E/at STN", action: "board", ok: false) }
+  ## the cancelled bus was on bob's route too (bus 8 + train 20 + coach 130), so he replans as well:
+  ## walking to the station instead, 12 + 20 + 130 = 162
+  expect Epoch(root: "ann_trip", n: 2)
+  expect Epoch(root: "bob_trip", n: 2)
+  expect Cost(root: "bob_trip", epoch: 2, cond: "at CITY", cost: 162, via: "coach_aptE_city")
+  expect Plan(goal: "bob_trip", script: "coach_aptE_city", epoch: 2)
+  expect Plan(goal: "bob_trip/at APT_E", script: "train_stn_aptE", epoch: 2)
+  expect Plan(goal: "bob_trip/at APT_E/at STN", script: "walk_home_stn", epoch: 2)
+}
+
+test "one report advances one step" {
+  given {
+    Holds(agent: "ann", cond: "at HOME")
+    Goal(id: "trip", agent: "ann", cond: "at STN")
+  }
+  run
+  hook report { Reported(goal: "trip", action: "board") }
+  expect Next(root: "trip", goal: "trip", seq: 2, action: "ride")
+  expect no Done(goal: "trip", seq: 2)
+}
+
+test "an outside cancellation replans every trip that was going to use the script" {
+  given {
+    Holds(agent: "ann", cond: "at HOME")
+    Holds(agent: "ann", cond: "has money")
+    Holds(agent: "bob", cond: "at HOME")
+    Holds(agent: "bob", cond: "has money")
+    Goal(id: "ann_trip", agent: "ann", cond: "at CITY")
+    Goal(id: "bob_trip", agent: "bob", cond: "at CITY")
+  }
+  run
+  expect Plan(goal: "ann_trip/at APT_W/at APT_E/at STN", script: "bus_home_stn", epoch: 1)
+  expect Plan(goal: "bob_trip/at APT_W/at APT_E/at STN", script: "bus_home_stn", epoch: 1)
+  assert Unavailable(script: "bus_home_stn")
+  run
+  expect Epoch(root: "ann_trip", n: 2)
+  expect Epoch(root: "bob_trip", n: 2)
+  expect Plan(goal: "ann_trip/at APT_W/at APT_E/at STN", script: "walk_home_stn", epoch: 2)
+  expect Plan(goal: "bob_trip/at APT_W/at APT_E/at STN", script: "walk_home_stn", epoch: 2)
+  expect Cost(root: "ann_trip", epoch: 2, cond: "at CITY", cost: 147)
+}
+
+test "a cancellation of an unused script changes no plan" {
+  given {
+    Holds(agent: "ann", cond: "at HOME")
+    Holds(agent: "ann", cond: "has money")
+    Goal(id: "trip", agent: "ann", cond: "at CITY")
+  }
+  run
+  assert Unavailable(script: "drive_home_city")
+  run
+  expect Epoch(root: "trip", n: 1)
+  expect Plan(goal: "trip", script: "train_aptW_city", epoch: 1)
+}

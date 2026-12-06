@@ -1,0 +1,181 @@
+# event: leased subscriptions to tuples, with rd semantics.
+#
+#   event(pattern, lease)   subscribe; the reply carries the subscription id and expiry.
+#                           The subscriber then receives a copy of every matching tuple:
+#                           those already in the space (unless existing: false) and each
+#                           new one from out or eval. Copies never remove anything, even
+#                           when a blocked `in` takes the tuple at once.
+#   renew(sub, lease)       extend the lease (owner only)
+#   unevent(sub)            end the subscription (owner only)
+#
+# A lease that is not renewed expires: the subscriber gets an "expired" notification. The
+# host supplies time as Tick facts (milliseconds) and as `now` on each request.
+#
+# This module has auto_focus: when a tuple arrives (an Arrived fact) or time passes (a
+# Tick), its rules take the focus, so subscribers are told before the space moves on.
+module events (strategy: recency, auto_focus: true)
+use fields.*
+use space.*
+
+const MAX_LEASE: int = 600000                 ## ten minutes
+
+template Subscription: state {
+  sub:     str                                ## "<client>/<rid of the event request>"
+  client:  str
+  pattern: list[tuple[str, str]]
+  arity:   int                                ## index key, as for Waiting (space.pred)
+  head:    str
+  expires: int
+  key (sub)
+}
+
+template Notify: state, output {
+  client: str
+  sub:    str
+  kind:   str                                 ## match | expired
+  fields: list[tuple[str, str]] = []
+  seq:    int = 0
+}
+
+fn lease_end(now: int, lease: int) -> int = now + min(lease, MAX_LEASE)
+
+# ---- subscribing ---------------------------------------------------------------
+
+rule subscribe
+  salience guard
+when
+  Request(client: c, rid: id, op: "event", fields: p, lease: l, now: t)
+  check valid_pattern(p) and l > 0
+  not Subscription(sub: == c + "/" + id)
+then
+  assert Subscription(sub: c + "/" + id, client: c, pattern: p, arity: len(p), head: head_key(p),
+                      expires: lease_end(t, l)) keep
+  assert Reply(client: c, rid: id, status: "ok",
+               fields: [("str", c + "/" + id), ("int", str(lease_end(t, l)))]) keep
+end
+
+rule subscribe_bad_lease
+  salience guard
+when
+  Request(client: c, rid: id, op: "event", lease: l)
+  check l <= 0
+then
+  assert Reply(client: c, rid: id, status: "error: a lease must be a positive number of milliseconds") keep
+end
+
+## rd semantics: what is already there is delivered too (after the reply).
+rule deliver_existing
+  salience procedure
+when
+  Request(seq: rs, client: c, rid: id, op: "event", fields: p, lease: l, existing: true)
+  check valid_pattern(p) and l > 0
+  any {
+    Key(seq: rs, arity: n, head: h & != "")
+    Tuple(seq: s, arity: n, head: h, fields: f)
+  } or {
+    Key(seq: rs, arity: n, head: "")
+    Tuple(seq: s, arity: n, fields: f)
+  }
+  check tuple_matches(p, f)
+then
+  assert Notify(client: c, sub: c + "/" + id, kind: "match", fields: f, seq: s) keep
+end
+
+# ---- delivering ----------------------------------------------------------------
+
+rule notify
+  salience guard
+when
+  Arrived(seq: s, arity: n, head: th, fields: f)
+  any {
+    Subscription(sub: sub, client: c, arity: n, head: th & != "", pattern: p)
+  } or {
+    Subscription(sub: sub, client: c, arity: n, head: "", pattern: p)
+  }
+  check tuple_matches(p, f)
+then
+  assert Notify(client: c, sub: sub, kind: "match", fields: f, seq: s) keep
+end
+
+## Every subscriber has been told: the arrival marker is no longer needed.
+rule forget_arrival
+  salience cleanup
+when
+  a = Arrived()
+then
+  retract a
+end
+
+# ---- leases --------------------------------------------------------------------
+
+rule renew
+  salience guard
+when
+  r = Request(client: c, rid: id, op: "renew", target: sub, lease: l, now: t)
+  check l > 0
+  s = Subscription(sub: sub, client: c)
+then
+  retract r                                   ## answered: the modify must not match it again
+  modify s(expires: lease_end(t, l))
+  assert Reply(client: c, rid: id, status: "ok", fields: [("int", str(lease_end(t, l)))]) keep
+end
+
+rule renew_unknown
+  salience procedure
+when
+  Request(client: c, rid: id, op: "renew", target: sub, lease: l)
+  check l > 0
+  not Subscription(sub: sub, client: c)
+then
+  assert Reply(client: c, rid: id, status: "none") keep
+end
+
+rule renew_bad_lease
+  salience guard
+when
+  Request(client: c, rid: id, op: "renew", lease: l)
+  check l <= 0
+then
+  assert Reply(client: c, rid: id, status: "error: a lease must be a positive number of milliseconds") keep
+end
+
+rule unsubscribe
+  salience guard
+when
+  Request(client: c, rid: id, op: "unevent", target: sub)
+  s = Subscription(sub: sub, client: c)
+then
+  retract s
+  assert Reply(client: c, rid: id, status: "ok") keep
+end
+
+rule unsubscribe_unknown
+  salience procedure
+when
+  Request(client: c, rid: id, op: "unevent", target: sub)
+  not Subscription(sub: sub, client: c)
+then
+  assert Reply(client: c, rid: id, status: "none") keep
+end
+
+rule expire
+  salience guard
+when
+  Tick(now: t)
+  s = Subscription(sub: sub, client: c, expires: e)
+  check t >= e
+then
+  retract s
+  assert Notify(client: c, sub: sub, kind: "expired") keep
+end
+
+## Leases survive reconnects, so a repeated subscription id must not replace one.
+rule subscribe_duplicate
+  salience guard
+when
+  Request(client: c, rid: id, op: "event")
+  Subscription(sub: == c + "/" + id)
+  not Reply(client: c, rid: id)
+then
+  assert Reply(client: c, rid: id, status: "error: subscription id already exists") keep
+end

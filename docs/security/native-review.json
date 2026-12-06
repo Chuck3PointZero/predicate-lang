@@ -1,0 +1,34 @@
+{
+  "schema": "predicate-native-review-v1",
+  "owner": "Chuck3PointZero / delegated repository security maintainer",
+  "recorded_on": "2026-11-06",
+  "next_review_due": "2026-12-06",
+  "status": "inventory established; native vulnerability assessment unassessed",
+  "evidence": [
+    "native-components.json contains verified wheel and native member hashes, observed CLIPS banner and ELF NEEDED dependencies",
+    "https://pypi.org/project/clipspy/1.0.6/",
+    "https://github.com/noxdafox/clipspy",
+    "https://www.clipsrules.net/"
+  ],
+  "open_followups": [
+    {
+      "item": "Establish exact CLIPS source revision, patches, compiler flags and source-to-binary build evidence for the selected wheel",
+      "status": "unknown",
+      "owner": "repository security maintainer",
+      "due": "2026-12-06"
+    },
+    {
+      "item": "Identify additional statically bundled runtime components and validate native advisory matching or record scoped manual assessment",
+      "status": "unassessed",
+      "owner": "repository security maintainer",
+      "due": "2026-12-06"
+    },
+    {
+      "item": "Record actual deployment OS/native shared-library versions and distribution advisory coverage before public deployment",
+      "status": "deployment dependent",
+      "owner": "deployment operator",
+      "due": "before public deployment"
+    }
+  ],
+  "exceptions": []
+}

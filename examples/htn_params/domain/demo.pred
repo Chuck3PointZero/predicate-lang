@@ -1,0 +1,26 @@
+## The demo network of htn_travel: five places and nine legs, as static facts.
+##
+## A leg is  leg:MODE:FROM:TO:MINUTES:FARE:KIND  (KIND: plain, passok, passport).
+module demo
+use vocab.*
+use htn.*
+
+facts places @id(P1) {
+  Static(fact: "place:HOME")
+  Static(fact: "place:STN")
+  Static(fact: "place:APT_E")
+  Static(fact: "place:APT_W")
+  Static(fact: "place:CITY")
+}
+
+facts legs @id(P2) {
+  Static(fact: "leg:foot:HOME:STN:12:0:plain")
+  Static(fact: "leg:bus:HOME:STN:8:3:passok")
+  Static(fact: "leg:train:STN:APT_E:20:6:passok")
+  Static(fact: "leg:taxi:HOME:APT_E:35:40:plain")
+  Static(fact: "leg:flight:APT_E:APT_W:60:80:passport")
+  Static(fact: "leg:train:APT_W:CITY:25:6:passok")
+  Static(fact: "leg:taxi:APT_W:CITY:40:45:plain")
+  Static(fact: "leg:coach:APT_E:CITY:130:20:plain")
+  Static(fact: "leg:drive:HOME:CITY:300:0:plain")
+}

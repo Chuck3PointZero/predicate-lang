@@ -1,0 +1,97 @@
+test "australia is coloured without backtracking" {
+  given {
+    Region(name: "WA", order: 1)
+    Region(name: "NT", order: 2)
+    Region(name: "SA", order: 3)
+    Region(name: "Q", order: 4)
+    Region(name: "NSW", order: 5)
+    Region(name: "V", order: 6)
+    Region(name: "T", order: 7)
+    Adjacent(a: "WA", b: "NT")
+    Adjacent(a: "WA", b: "SA")
+    Adjacent(a: "NT", b: "SA")
+    Adjacent(a: "NT", b: "Q")
+    Adjacent(a: "SA", b: "Q")
+    Adjacent(a: "SA", b: "NSW")
+    Adjacent(a: "SA", b: "V")
+    Adjacent(a: "Q", b: "NSW")
+    Adjacent(a: "NSW", b: "V")
+  }
+  run
+  expect quiescent
+  expect Solved()
+  expect Coloring(region: "WA", color: "red")
+  expect Coloring(region: "NT", color: "green")
+  expect Coloring(region: "SA", color: "blue")
+  expect Coloring(region: "Q", color: "red")
+  expect Coloring(region: "NSW", color: "green")
+  expect Coloring(region: "V", color: "red")
+  expect Coloring(region: "T", color: "red")
+  expect no Violation()
+  expect not fired coloring.backtrack
+}
+
+## a and b come first and get the same colour, but the triangle p-q-r forces
+## a = colour(p) and b = colour(q), so they must differ: greedy fails, backtracking fixes it.
+test "greedy dead end is repaired by backtracking" {
+  given {
+    Region(name: "a", order: 1)
+    Region(name: "b", order: 2)
+    Region(name: "p", order: 3)
+    Region(name: "q", order: 4)
+    Region(name: "r", order: 5)
+    Adjacent(a: "p", b: "q")
+    Adjacent(a: "q", b: "r")
+    Adjacent(a: "p", b: "r")
+    Adjacent(a: "a", b: "q")
+    Adjacent(a: "a", b: "r")
+    Adjacent(a: "b", b: "p")
+    Adjacent(a: "b", b: "r")
+  }
+  run
+  expect quiescent
+  expect fired coloring.backtrack
+  expect Solved()
+  expect no Violation()
+  expect no Failed()
+}
+
+## A wheel with five spokes needs four colours.
+test "a five-spoke wheel cannot be three-coloured" {
+  given {
+    Region(name: "hub", order: 1)
+    Region(name: "c1", order: 2)
+    Region(name: "c2", order: 3)
+    Region(name: "c3", order: 4)
+    Region(name: "c4", order: 5)
+    Region(name: "c5", order: 6)
+    Adjacent(a: "hub", b: "c1")
+    Adjacent(a: "hub", b: "c2")
+    Adjacent(a: "hub", b: "c3")
+    Adjacent(a: "hub", b: "c4")
+    Adjacent(a: "hub", b: "c5")
+    Adjacent(a: "c1", b: "c2")
+    Adjacent(a: "c2", b: "c3")
+    Adjacent(a: "c3", b: "c4")
+    Adjacent(a: "c4", b: "c5")
+    Adjacent(a: "c5", b: "c1")
+  }
+  run
+  expect Failed()
+  expect no Solved()
+  expect fired coloring.backtrack, coloring.no_coloring
+}
+
+test "domains come back when a decision is undone" {
+  given {
+    Region(name: "x", order: 1)
+    Region(name: "y", order: 2)
+    Adjacent(a: "x", b: "y")
+  }
+  assert Decision(level: 0, region: "", color: "")
+  assert Decision(level: 1, region: "x", color: "red")
+  run budget 3
+  expect Pruned(region: "y", color: "red")
+  retract Decision(level: 1)
+  expect no Pruned(region: "y", color: "red")
+}

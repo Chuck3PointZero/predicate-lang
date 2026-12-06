@@ -1,0 +1,36 @@
+# rules/sense.pred
+module sense (strategy: breadth)
+use vocab.*
+
+extern python "ext.shell" {
+  fn paths_written_by(cmd: str) -> list[path]
+}
+
+rule edit_tool @src("std")
+  salience sense
+when
+  t = ToolCallProposed(tool: in ["edit", "write"])
+then
+  assert ProposedEdit(agent: t.agent, path: t.args["path"], via: t.tool)
+end
+
+rule shell_writes @src("std")
+  salience sense
+when
+  t = ToolCallProposed(tool: "shell")
+  let written = paths_written_by(t.args["cmd"])
+then
+  for p in written {
+    assert ProposedEdit(agent: t.agent, path: p, via: "shell")
+  }
+end
+
+rule test_failures @src("std")
+  salience sense
+when
+  r = TestRun(failed: fs)
+then
+  for t in fs {
+    assert TestFailed(agent: r.agent, test: t)
+  }
+end

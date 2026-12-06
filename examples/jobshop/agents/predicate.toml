@@ -1,0 +1,7 @@
+[project]
+name = "jobshop_agents"
+
+[engine]
+# vocab last: its cleanup rules drop the replies no other module wanted
+focus = ["shop", "machine", "coordinator", "vocab"]
+budget = 10000000

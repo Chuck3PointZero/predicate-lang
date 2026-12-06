@@ -1,0 +1,38 @@
+# Phase 2: a nearest-neighbour tour, chosen by joins and negation over Dist facts.
+module greedy (strategy: recency)
+use vocab.*
+
+rule begin
+when
+  Metric(n: n)
+  not Build()
+  not Incumbent()
+then
+  assert Build(last: 0, order: [0], cost: 0) keep
+end
+
+## Go to the nearest unvisited city (ties: the lower-numbered city).
+rule nearest
+when
+  b = Build(last: l, order: order, cost: cost)
+  Dist(a: l, b: c, d: d)
+  check c not in order
+  not {
+    Dist(a: l, b: c2, d: d2)
+    check c2 not in order
+    check d2 < d or (d2 == d and c2 < c)
+  }
+then
+  modify b(last: c, order: order + [c], cost: cost + d)
+end
+
+rule close_tour
+when
+  b = Build(last: l, order: order, cost: cost)
+  Metric(n: n)
+  check len(order) == n
+  Dist(a: l, b: 0, d: d)
+then
+  retract b
+  assert Incumbent(order: order, cost: cost + d, source: "nearest neighbour") keep
+end

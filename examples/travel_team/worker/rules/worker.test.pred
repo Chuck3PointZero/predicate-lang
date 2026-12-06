@@ -1,0 +1,42 @@
+test "a worker asks for a task as soon as it starts" {
+  given { Me(name: "w0") }
+  run
+  expect output Op(tag: "take-1", op: "in",
+                   fields: [("str", "task"), ("?str", ""), ("?int", ""), ("?int", ""), ("?str", ""), ("?str", ""), ("?str", "")])
+}
+
+test "a task is done, reported, and the next one asked for" {
+  given { Me(name: "w0") }
+  run
+  assert Reply(tag: "take-1", status: "ok",
+               fields: [("str", "task"), ("str", "trip"), ("int", "2"), ("int", "1"),
+                        ("str", "bus_home_stn"), ("str", "ride"), ("str", "bus")])
+  run
+  expect output Op(tag: "put-1", op: "out",
+                   fields: [("str", "result"), ("str", "trip"), ("int", "2"), ("int", "1"), ("int", "1"), ("str", "w0")])
+  expect output Op(tag: "take-2", op: "in")
+  expect Executed(worker: "w0", goal: "trip", seq: 2, script: "bus_home_stn", action: "ride", ok: 1)
+}
+
+test "a flaky step is reported as failed" {
+  given {
+    Me(name: "w0")
+    Flaky(script: "flight_aptE_aptW", action: "fly")
+  }
+  run
+  assert Reply(tag: "take-1", status: "ok",
+               fields: [("str", "task"), ("str", "trip"), ("int", "3"), ("int", "1"),
+                        ("str", "flight_aptE_aptW"), ("str", "fly"), ("str", "flight")])
+  run
+  expect output Op(tag: "put-1", op: "out",
+                   fields: [("str", "result"), ("str", "trip"), ("int", "3"), ("int", "1"), ("int", "0"), ("str", "w0")])
+  expect Executed(goal: "trip", seq: 3, script: "flight_aptE_aptW", ok: 0)
+}
+
+test "an error from the space is recorded" {
+  given { Me(name: "w0") }
+  run
+  assert Reply(tag: "take-1", status: "error: no")
+  run
+  expect Failed(tag: "take-1", status: "error: no")
+}

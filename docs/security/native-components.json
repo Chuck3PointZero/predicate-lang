@@ -1,0 +1,255 @@
+{
+  "clips": {
+    "binding_upstream": "https://github.com/noxdafox/clipspy",
+    "notes": "Embedded banner identifies the binary's claimed CLIPS version. Exact CLIPS source revision, patches, compiler flags and reproducible build equivalence are unverified.",
+    "observed_binary_versions": [
+      "6.4.2"
+    ],
+    "source_to_binary_attestation": "unknown",
+    "upstream": "https://www.clipsrules.net/",
+    "version_status": "observed"
+  },
+  "coverage": {
+    "native_advisories": "unknown; monthly manual upstream review required",
+    "native_compatibility": "separate tests/test_native_compatibility.py plus full suite and smokes",
+    "python_advisories": "separate pip-audit workflow; no native coverage inferred",
+    "static_vendor_components": "unknown beyond the observed CLIPS banner; inspect upstream build inputs during updates",
+    "system_libraries": "ELF NEEDED names recorded; versions and advisories belong to deployment OS inventory"
+  },
+  "runtime_packages": [
+    {
+      "artifact": {
+        "filename": "aiohappyeyeballs-2.7.1-py3-none-any.whl",
+        "sha256": "9243213661e29250eb41368e5daa826fc017156c3b8a11440826b2e3ed376472",
+        "url": "https://files.pythonhosted.org/packages/71/43/1947f06babed6b3f1d7f38b0c767f52df66bfb2bc10b468c4a7de9eceff2/aiohappyeyeballs-2.7.1-py3-none-any.whl"
+      },
+      "name": "aiohappyeyeballs",
+      "native_files": [],
+      "version": "2.7.1"
+    },
+    {
+      "artifact": {
+        "filename": "aiohttp-3.14.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+        "sha256": "20f085697d7e911f1f73c43ed03fafbed1e7121797e2eb5428efa80398060584",
+        "url": "https://files.pythonhosted.org/packages/da/e4/aa172eb534b7f02f1f8ff1c3213347eaf3cf218db91a727c6863c22f1035/aiohttp-3.14.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl"
+      },
+      "name": "aiohttp",
+      "native_files": [
+        {
+          "elf_needed": [
+            "libc.so.6",
+            "libpthread.so.0"
+          ],
+          "path": "aiohttp/_http_parser.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "fbdb69d4b707f0fa75ef3e5d72cc10681903fe428bdba1be2fd9eecbfa5009b2"
+        },
+        {
+          "elf_needed": [
+            "libc.so.6",
+            "libpthread.so.0"
+          ],
+          "path": "aiohttp/_http_writer.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "36f687dda2b63a85a305deed8d896551cbc74034cbb285ab91d099210b1b2338"
+        },
+        {
+          "elf_needed": [
+            "libc.so.6",
+            "libpthread.so.0"
+          ],
+          "path": "aiohttp/_websocket/mask.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "8f9be7e800e262ed6f2332b9818e8b9165adc23c14612c54a2aac887113b1038"
+        },
+        {
+          "elf_needed": [
+            "libc.so.6",
+            "libpthread.so.0"
+          ],
+          "path": "aiohttp/_websocket/reader_c.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "1c727b5d9234ddcdbac7d8c38ffdc49b327598d86e5570b427e68306fee6d028"
+        }
+      ],
+      "version": "3.14.5"
+    },
+    {
+      "artifact": {
+        "filename": "aiosignal-1.4.0-py3-none-any.whl",
+        "sha256": "053243f8b92b990551949e63930a839ff0cf0b0ebbe0597b0f3fb19e1a0fe82e",
+        "url": "https://files.pythonhosted.org/packages/fb/76/641ae371508676492379f16e2fa48f4e2c11741bd63c48be4b12a6b09cba/aiosignal-1.4.0-py3-none-any.whl"
+      },
+      "name": "aiosignal",
+      "native_files": [],
+      "version": "1.4.0"
+    },
+    {
+      "artifact": {
+        "filename": "attrs-26.1.0-py3-none-any.whl",
+        "sha256": "c647aa4a12dfbad9333ca4e71fe62ddc36f4e63b2d260a37a8b83d2f043ac309",
+        "url": "https://files.pythonhosted.org/packages/64/b4/17d4b0b2a2dc85a6df63d1157e028ed19f90d4cd97c36717afef2bc2f395/attrs-26.1.0-py3-none-any.whl"
+      },
+      "name": "attrs",
+      "native_files": [],
+      "version": "26.1.0"
+    },
+    {
+      "artifact": {
+        "filename": "cffi-2.1.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+        "sha256": "c1453022f490d2459a11819d83ad1d586e9ff65a12ac3e705ffebd46d3685dcf",
+        "url": "https://files.pythonhosted.org/packages/b1/db/dceb9dd5b231e1da801793f8acc9f3c52a7e1afe40bb1aae37e02b0faad5/cffi-2.1.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
+      },
+      "name": "cffi",
+      "native_files": [
+        {
+          "elf_needed": [
+            "ld-linux-x86-64.so.2",
+            "libc.so.6",
+            "libpthread.so.0"
+          ],
+          "path": "_cffi_backend.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "9bc1d08072255a5ec2db10fc75df1dd9e73097a75cd9150cfe875ebd6712f17c"
+        }
+      ],
+      "version": "2.1.1"
+    },
+    {
+      "artifact": {
+        "filename": "clipspy-1.0.6-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+        "sha256": "22390d285a2ec8fd09dba98c1e237b5593cc63cb5426149d717699bc54389c58",
+        "url": "https://files.pythonhosted.org/packages/54/2a/24545131ee557c27ec26b3a13dcf77e124960f5745fee797a0edc315ed0c/clipspy-1.0.6-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl"
+      },
+      "name": "clipspy",
+      "native_files": [
+        {
+          "clips_banner": [
+            "CLIPS (6.4.2 1/14/25)"
+          ],
+          "elf_needed": [
+            "libc.so.6",
+            "libpthread.so.0"
+          ],
+          "path": "clips/_clips.abi3.so",
+          "sha256": "b0842a85023a287c171ae7b8218724ef643f2d4122cc0f10b5749c7dbbdc402c"
+        }
+      ],
+      "version": "1.0.6"
+    },
+    {
+      "artifact": {
+        "filename": "frozenlist-1.8.0-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl",
+        "sha256": "494a5952b1c597ba44e0e78113a7266e656b9794eec897b19ead706bd7074383",
+        "url": "https://files.pythonhosted.org/packages/6a/bd/d91c5e39f490a49df14320f4e8c80161cfcce09f1e2cde1edd16a551abb3/frozenlist-1.8.0-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl"
+      },
+      "name": "frozenlist",
+      "native_files": [
+        {
+          "elf_needed": [
+            "libc.so.6",
+            "libgcc_s.so.1",
+            "libm.so.6",
+            "libpthread.so.0",
+            "libstdc++.so.6"
+          ],
+          "path": "frozenlist/_frozenlist.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "533163376b8ddb84f3f3a49d12ba74eda261e0b3a9f00d30f448719033f88b71"
+        }
+      ],
+      "version": "1.8.0"
+    },
+    {
+      "artifact": {
+        "filename": "idna-3.20-py3-none-any.whl",
+        "sha256": "ab7ae7122974553370f0bdb919e1a960b2cd1bc1ef0276416d896db81c14582c",
+        "url": "https://files.pythonhosted.org/packages/58/a2/bb081bab032533a855d44de1d56f8e8426114ff1ba5d1f07a438a0a654f8/idna-3.20-py3-none-any.whl"
+      },
+      "name": "idna",
+      "native_files": [],
+      "version": "3.20"
+    },
+    {
+      "artifact": {
+        "filename": "multidict-7.2.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+        "sha256": "1fb8c1a3480c130c3a6422d5f16f3cad6552bf08c2089dd288ba7134649183b5",
+        "url": "https://files.pythonhosted.org/packages/43/50/6bd8600b4843f0a9d939e0cc0f4160f4c727bd6c69e4f7e294a1caa93db8/multidict-7.2.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl"
+      },
+      "name": "multidict",
+      "native_files": [
+        {
+          "elf_needed": [
+            "libc.so.6",
+            "libpthread.so.0"
+          ],
+          "path": "multidict/_multidict.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "00c8b166bff1d2a4f754fff1f6b3e1a5bbb6248e878c39a8478df111885cc4a2"
+        },
+        {
+          "elf_needed": [
+            "libc.so.6",
+            "libpthread.so.0"
+          ],
+          "path": "multidict/_testcapi.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "9c44ee61572f4f298502163bd4c84c4a037f690549c5e278e4773549fc32c994"
+        }
+      ],
+      "version": "7.2.1"
+    },
+    {
+      "artifact": {
+        "filename": "propcache-0.5.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+        "sha256": "2814ecd8e818f487bee4b0f921bc4d1c176cc5fc71ac0f072d0fa67eda4ac14b",
+        "url": "https://files.pythonhosted.org/packages/85/9f/83a07b6ec0e043c050cfdd35fb0cf1b7897b91d554d6eea293740309afe7/propcache-0.5.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl"
+      },
+      "name": "propcache",
+      "native_files": [
+        {
+          "elf_needed": [
+            "libc.so.6",
+            "libpthread.so.0"
+          ],
+          "path": "propcache/_helpers_c.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "1b7513ea693a5e70b5f70f33242553ea3d1c0b33dbfcbd0dd4e3e4d46c57d1e4"
+        }
+      ],
+      "version": "0.5.4"
+    },
+    {
+      "artifact": {
+        "filename": "pycparser-3.12-py3-none-any.whl",
+        "sha256": "a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e",
+        "url": "https://files.pythonhosted.org/packages/b6/ae/315bbeee126a769cbde43cf4908acb4b40408d8bf8bbf334dd7368d8dadf/pycparser-3.12-py3-none-any.whl"
+      },
+      "name": "pycparser",
+      "native_files": [],
+      "version": "3.12"
+    },
+    {
+      "artifact": {
+        "filename": "typing_extensions-4.16.0-py3-none-any.whl",
+        "sha256": "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8",
+        "url": "https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl"
+      },
+      "name": "typing-extensions",
+      "native_files": [],
+      "version": "4.16.0"
+    },
+    {
+      "artifact": {
+        "filename": "yarl-1.25.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+        "sha256": "c6f117789d22dce188e5754e8bc65b7e6ebf8cb73963b9fa761f672a5883769d",
+        "url": "https://files.pythonhosted.org/packages/bc/7b/ca212cbe170ac8b96e45317ecbcf9c3c3ecf0cdec98d5b088a9c4088929b/yarl-1.25.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl"
+      },
+      "name": "yarl",
+      "native_files": [
+        {
+          "elf_needed": [
+            "libc.so.6",
+            "libpthread.so.0"
+          ],
+          "path": "yarl/_quoting_c.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "deae0fb92793730e5b3924f267c03225360f0756e4cbb3971c5a048010b3245e"
+        }
+      ],
+      "version": "1.25.1"
+    }
+  ],
+  "schema": "predicate-native-inventory-v1",
+  "scope": "Approved CPython 3.12 Linux glibc x86_64 runtime wheels; not a full OS SBOM"
+}

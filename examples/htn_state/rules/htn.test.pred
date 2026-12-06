@@ -1,0 +1,130 @@
+use vocab.*
+
+test "with plenty of money the bank is skipped and every leg is a taxi: 3 + 10 + 3 + 4 + 3 + 25" {
+  given { Goal(id: "day", tasks: ["errands"], state: ["at:HOME"], money: 100) }
+  run
+  expect Plan(goal: "day", cost: 48, money: 20, state: ["at:HOME", "fed", "posted"])
+  expect Trace(goal: "day", back: 0, step: "op:cook_and_eat")
+  expect Trace(goal: "day", back: 1, step: "op:taxi_POST_HOME")
+}
+
+test "with a modest budget the bank comes first, and only some legs are by taxi" {
+  given { Goal(id: "day", tasks: ["errands"], state: ["at:HOME"], money: 20) }
+  run
+  ## taxi to the bank (15, leaving 5), withdraw (+50), walk to the shop, buy food (30), walk to the post
+  ## office, post (5), taxi home (15): 3 + 5 + 6 + 10 + 7 + 4 + 3 + 25 = 63, ending with 5
+  expect Plan(goal: "day", cost: 63, money: 5, state: ["at:HOME", "fed", "posted"])
+  expect Trace(goal: "day", step: "op:taxi_HOME_BANK")
+  expect Trace(goal: "day", step: "op:walk_BANK_SHOP")
+  expect no Trace(goal: "day", step: "op:walk_HOME_BANK")
+}
+
+test "with almost nothing the first leg must be on foot" {
+  given { Goal(id: "day", tasks: ["errands"], state: ["at:HOME"], money: 5) }
+  run
+  ## a taxi costs 15, so: walk to the bank 10 + 5 + 6 + 10 + 7 + 4 + 3 (taxi home) + 25 = 70
+  expect Plan(goal: "day", cost: 70, money: 5)
+}
+
+test "an operator is applicable only where its preconditions hold" {
+  given { Goal(id: "day", tasks: ["buy_food"], state: ["at:HOME"], money: 100) }
+  run
+  expect Impossible(goal: "day")
+  expect no Plan(goal: "day")
+}
+
+test "an operator is applicable only if it can be paid for" {
+  given { Goal(id: "day", tasks: ["buy_food"], state: ["at:SHOP"], money: 29) }
+  run
+  expect Impossible(goal: "day")
+}
+
+test "paying for the shopping leaves less for the taxi" {
+  given { Goal(id: "day", tasks: ["shopping"], state: ["at:HOME"], money: 40) }
+  run
+  ## a taxi to the shop (15) would leave 25, too little for the food (30): walk, 8 + 10
+  expect Plan(goal: "day", cost: 18, money: 10)
+  given { Goal(id: "rich", tasks: ["shopping"], state: ["at:HOME"], money: 45) }
+  run
+  ## now the taxi is affordable: 3 + 10
+  expect Plan(goal: "rich", cost: 13, money: 0)
+}
+
+test "the same task does different things in different worlds" {
+  given {
+    Goal(id: "here",  tasks: ["go_BANK"], state: ["at:BANK"], money: 0)
+    Goal(id: "there", tasks: ["go_BANK"], state: ["at:HOME"], money: 0)
+  }
+  run
+  expect Plan(goal: "here", cost: 0, state: ["at:BANK"])
+  expect Plan(goal: "there", cost: 10, state: ["at:BANK"])
+}
+
+test "a task done twice is done once: the second finds the world already changed" {
+  given { Goal(id: "day", tasks: ["go_SHOP", "go_SHOP"], state: ["at:HOME"], money: 0) }
+  run
+  expect Plan(goal: "day", cost: 8, state: ["at:SHOP"])
+}
+
+test "later tasks see what earlier ones changed" {
+  given { Goal(id: "day", tasks: ["go_BANK", "withdraw", "go_SHOP", "buy_food"], state: ["at:HOME"], money: 0) }
+  run
+  ## no money until the bank, so walk there (10) and withdraw (5); after that the taxi to the shop is
+  ## affordable (3, leaving 35) and the food (30) leaves 5: 10 + 5 + 3 + 10 = 28
+  expect Plan(goal: "day", cost: 28, money: 5, state: ["at:SHOP", "food"])
+  expect Trace(goal: "day", step: "op:walk_HOME_BANK")
+  expect Trace(goal: "day", step: "op:taxi_BANK_SHOP")
+}
+
+test "a precondition on the world can rule out a whole method" {
+  given { Goal(id: "day", tasks: ["errands"], state: ["at:HOME"], money: 20) }
+  run
+  ## shop first needs 30 up front and only 20 is held, so no search point has bought food before the bank
+  expect no Search(goal: "day", step: "op:buy_food", psk: "at:HOME#20")
+  expect Plan(goal: "day", cost: 63)
+}
+
+test "the steps back from the end give the whole plan in order" {
+  given { Goal(id: "day", tasks: ["go_BANK", "withdraw"], state: ["at:HOME"], money: 0) }
+  run
+  expect Trace(goal: "day", back: 0, step: "op:withdraw")
+  expect Trace(goal: "day", back: 1, step: "op:walk_HOME_BANK")
+  expect Trace(goal: "day", back: 2, step: "method:go_BANK_from_HOME_on_foot")
+  expect no Trace(goal: "day", back: 3)
+}
+
+test "among equally fast plans, the one that leaves the most money is chosen" {
+  given {
+    Operator(name: "free_ride", cost: 5, pre: ["at:A"], del: ["at:A"], add: ["at:B"])
+    Operator(name: "paid_ride", cost: 5, pre: ["at:A"], del: ["at:A"], add: ["at:B"], pay: 7)
+    Method(id: "by_free", task: "cross", subs: ["free_ride"])
+    Method(id: "by_paid", task: "cross", subs: ["paid_ride"])
+    Goal(id: "g", tasks: ["cross"], state: ["at:A"], money: 50)
+  }
+  run
+  expect Plan(goal: "g", cost: 5, money: 50, state: ["at:B"])
+  expect Trace(goal: "g", step: "op:free_ride")
+  expect no Trace(goal: "g", step: "op:paid_ride")
+}
+
+test "speed still comes before money" {
+  given {
+    Operator(name: "slow_free", cost: 9, pre: ["at:A"], del: ["at:A"], add: ["at:B"])
+    Operator(name: "fast_paid", cost: 4, pre: ["at:A"], del: ["at:A"], add: ["at:B"], pay: 7)
+    Method(id: "by_slow", task: "cross", subs: ["slow_free"])
+    Method(id: "by_fast", task: "cross", subs: ["fast_paid"])
+    Goal(id: "g", tasks: ["cross"], state: ["at:A"], money: 50)
+  }
+  run
+  expect Plan(goal: "g", cost: 4, money: 43)
+}
+
+test "a fact an operator both deletes and adds is still there afterwards" {
+  given {
+    Operator(name: "refresh", cost: 2, pre: ["lit"], del: ["lit"], add: ["lit"])
+    Operator(name: "use", cost: 1, pre: ["lit"], add: ["used"])
+    Goal(id: "g", tasks: ["refresh", "use"], state: ["lit"], money: 0)
+  }
+  run
+  expect Plan(goal: "g", cost: 3, state: ["lit", "used"])
+}

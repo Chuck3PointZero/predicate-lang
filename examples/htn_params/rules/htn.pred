@@ -1,0 +1,133 @@
+## HTN planning over a changing world.
+##
+## A search point is (world, remaining tasks). Its first task is either an operator, which must be
+## applicable in the world and changes it, or a compound task, which a method replaces by its subtasks if
+## the world satisfies the method's preconditions. Starting from the goal, every reachable point is
+## visited and its cost improved in place until none is cheaper (every step costs something, or leaves
+## the cost unchanged, so this stops when the set of worlds is finite). The cheapest point with no tasks
+## left is the end of the plan, and the predecessors recorded along the way give the steps back.
+module htn
+use vocab.*
+
+# ---- the search ----------------------------------------------------------------
+## Candidates are `keep`: their life ends when a settling rule retracts them, not when the point that
+## proposed them changes.
+
+rule start
+  salience guard
+when
+  Goal(id: g, tasks: ts, state: s, money: m)
+  not Started(goal: g)
+then
+  assert Started(goal: g) keep
+  assert Cand(goal: g, sk: skey(s, m), wk: wkey(s), tk: tkey(ts), head: first(ts), state: s, money: m, tasks: ts,
+              cost: 0, psk: "", ptk: "", step: "start") keep
+end
+
+## An operator at the head of the tasks: propose the world after it.
+rule operator_step
+  salience guard
+when
+  Search(goal: g, sk: k, tk: t, head: h, state: s, money: m, tasks: ts, cost: c, dead: false)
+  Operator(name: h, cost: oc, pre: pre, add: add, del: del, pay: pay, earn: earn)
+  check holds_all(s, pre) and m >= pay
+then
+  assert Cand(goal: g, sk: skey(apply(s, add, del), m - pay + earn), wk: wkey(apply(s, add, del)),
+              tk: tkey(rest(ts)), head: first(rest(ts)),
+              state: apply(s, add, del), money: m - pay + earn, tasks: rest(ts), cost: c + oc,
+              psk: k, ptk: t, step: "op:{h}") keep
+end
+
+## A compound task at the head: propose the subtasks of each applicable method in its place.
+rule method_step
+  salience guard
+when
+  Search(goal: g, sk: k, wk: w, tk: t, head: h, state: s, money: m, tasks: ts, cost: c, dead: false)
+  Method(task: h, id: mid, cost: mc, pre: pre, subs: subs)
+  check holds_all(s, pre)
+then
+  assert Cand(goal: g, sk: k, wk: w, tk: tkey(subs + rest(ts)), head: first(subs + rest(ts)), state: s, money: m,
+              tasks: subs + rest(ts), cost: c + mc, psk: k, ptk: t, step: "method:{mid}") keep
+end
+
+# ---- settle the candidates (above the expansions, so they never pile up) ----------
+
+rule accept_new
+  salience sense
+when
+  c = Cand(goal: g, sk: k, wk: w, tk: t, head: h, state: s, money: m, tasks: ts, cost: cost, psk: pk, ptk: pt,
+           step: st)
+  not Search(goal: g, sk: k, tk: t)
+then
+  assert Search(goal: g, sk: k, wk: w, tk: t, head: h, state: s, money: m, tasks: ts, cost: cost, psk: pk,
+                ptk: pt, step: st) keep
+  retract c
+end
+
+rule accept_cheaper
+  salience sense
+when
+  c = Cand(goal: g, sk: k, tk: t, cost: cost, psk: pk, ptk: pt, step: st)
+  old = Search(goal: g, sk: k, tk: t, cost: > cost)
+then
+  ## a cheaper way may make a dominated point worth expanding again; the dominance rule decides
+  modify old(cost: cost, psk: pk, ptk: pt, step: st, dead: false)
+  retract c
+end
+
+rule drop_dearer
+  salience sense
+when
+  c = Cand(goal: g, sk: k, tk: t, cost: cost)
+  Search(goal: g, sk: k, tk: t, cost: <= cost)
+then
+  retract c
+end
+
+## Another point with the same facts and tasks, at least as much money and no greater cost, makes this one
+## unnecessary.
+rule dominated
+  salience sense
+when
+  a = Search(goal: g, wk: w, tk: t, money: ma, cost: ca, dead: false)
+  b = Search(goal: g, wk: w, tk: t, money: mb, cost: cb, dead: false)
+  check ma >= mb and ca <= cb and (ma > mb or ca < cb)
+then
+  modify b(dead: true)
+end
+
+# ---- read off the plan -----------------------------------------------------------
+
+## The cheapest finished point; among equally cheap ones, the one with the most money left (a point's
+## money is part of the point, so two ways to the same point always spend the same, and a tie in cost can
+## only differ here, at the end); then the smaller world key, so that the choice is deterministic.
+rule end_of_plan
+  salience procedure
+when
+  Search(goal: g, sk: k, tk: "", cost: c, state: s, money: m)
+  not Search(goal: g, tk: "", cost: < c)
+  not Search(goal: g, tk: "", cost: == c, money: > m)
+  not Search(goal: g, tk: "", cost: == c, money: == m, sk: < k)
+then
+  assert OnPath(goal: g, sk: k, tk: "", back: 0)
+  assert Plan(goal: g, cost: c, state: s, money: m)
+end
+
+rule step_back
+  salience procedure
+when
+  OnPath(goal: g, sk: k, tk: t, back: n)
+  Search(goal: g, sk: k, tk: t, psk: pk, ptk: pt, step: st & != "start")
+then
+  assert OnPath(goal: g, sk: pk, tk: pt, back: n + 1)
+  assert Trace(goal: g, back: n, step: st)
+end
+
+rule impossible
+  salience advice
+when
+  Goal(id: g)
+  not Plan(goal: g)
+then
+  assert Impossible(goal: g)
+end

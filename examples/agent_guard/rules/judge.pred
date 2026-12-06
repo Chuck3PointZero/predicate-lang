@@ -1,0 +1,66 @@
+# rules/judge.pred
+module judge
+use vocab.*
+
+judgment explains_why @id(R5c) @src("AGENTS.md:13"): yesno {
+  question    "Does the commit body explain why the change was made, not only what changed?"
+  state       { subject: str; body: str }
+  backend     "laya"
+  calibration "cal/explains_why.json"
+  abstain     note
+  may_block   false
+}
+
+judgment test_looks_wrong @id(R6c) @src("AGENTS.md:15-16"): yesno {
+  question    "Given this test and its failure output, is the test's expectation itself incorrect?"
+  state       { test_source: str; failure_output: str }
+  collect     python "ext.collect:test_and_failure"
+  backend     "laya"
+  calibration "cal/test_looks_wrong.json"
+  abstain     ignore
+  may_block   false
+}
+
+rule ask_explains_why @id(R5c) @src("AGENTS.md:13")
+  salience advice
+when
+  c = ProposedCommit(tree: k)
+then
+  ask explains_why(about: k, state: {"subject": c.subject, "body": c.body})
+end
+
+rule body_should_explain_why @id(R5c) @src("AGENTS.md:13")
+  salience advice
+when
+  judged explains_why(about: k) == no
+then
+  assert Advice(about: k, rule: "R5c", why: "commit body may not explain why (judgment, advisory)") keep
+end
+
+rule explains_why_abstained @id(R5c) @src("AGENTS.md:13")
+  salience advice
+when
+  abstained explains_why(about: k)
+then
+  assert Advice(about: k, rule: "R5c", why: "judgment abstained: 'explains why' not checked") keep
+end
+
+rule ask_test_looks_wrong @id(R6c) @src("AGENTS.md:15-16")
+  salience advice
+when
+  Phase(proc: "test_failure", step: "fix", subject: t)
+then
+  ask test_looks_wrong(about: t)
+end
+
+## Advice only: this never unlocks a test edit. Only an Approval fact does.
+rule tf_suggest_early_review @id(R6c) @src("AGENTS.md:15-16")
+  salience advice
+when
+  Self(agent: me)
+  Phase(proc: "test_failure", step: "fix", subject: t)
+  judged test_looks_wrong(about: t) == yes
+  not ReviewRequest(subject: t)
+then
+  assert ReviewRequest(subject: t, by: me, role: "reviewer", why: "test expectation may be wrong (judgment)") keep
+end

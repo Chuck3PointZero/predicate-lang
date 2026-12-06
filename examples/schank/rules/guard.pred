@@ -1,0 +1,61 @@
+## Expectation failures. A story is not a permission request, so these warn (never deny):
+## the Deviation fact is the durable record, the Warn explains the current sentence.
+module guard
+use vocab.*
+
+rule missing_precondition @id(S2) @src("Schank & Abelson 1977, ch. 3: obstacles")
+  salience guard
+when
+  e = Observed(story: s, action: a)
+  Instance(script: sc, story: s, status: "active")
+  Requires(script: sc, action: a, needs: b, why: w)
+  not Occurred(story: s, script: sc, action: b)
+then
+  assert Deviation(story: s, script: sc, kind: "missing_precondition", action: a, expected: b, why: w) keep
+  assert Advice(about: s, rule: "S2", why: "{s}: '{a}' without '{b}' violates the {sc} script") keep
+end
+
+## The Warn is derived from the durable Deviation, not from the Instance. The sentence that
+## completes a script (`leave`) is also the one that is missing its precondition, and
+## `procedure.complete_script` modifies the Instance in the same run. A Warn supported by
+## that Instance would be withdrawn before the verdict is read at quiescence (§12.5).
+rule warn_missing_precondition @id(S2) @src("Schank & Abelson 1977, ch. 3: obstacles")
+  salience guard
+when
+  e = Observed(story: s, action: a)
+  Deviation(story: s, script: sc, kind: "missing_precondition", action: a, expected: b, why: w)
+  not Occurred(story: s, script: sc, action: b)
+then
+  assert Warn(event: e, rule: "S2", why: "expectation failure in {sc}: {a} before {b} ({w})")
+end
+
+rule out_of_order @id(S3) @src("Schank & Abelson 1977, ch. 3: scene order")
+  salience guard
+when
+  e = Observed(story: s, action: a)
+  Instance(script: sc, story: s, track: t, status: "active")
+  Phase(script: sc, story: s, scene: cur, order: c)
+  SceneAction(script: sc, action: a, scene: n, track: in [ANY_TRACK, t])
+  Scene(script: sc, name: n, order: < c)
+then
+  assert Deviation(story: s, script: sc, kind: "out_of_order", action: a, expected: cur,
+                   why: "'{a}' belongs to scene '{n}', but the story is already in '{cur}'") keep
+  assert Warn(event: e, rule: "S3", why: "expectation failure in {sc}: '{a}' after scene '{cur}'")
+end
+
+## Schank's "distractions": an action no active script predicts.
+rule unexpected_action @id(S4) @src("Schank & Abelson 1977, ch. 3: distractions")
+  salience guard
+when
+  e = Observed(story: s, action: a)
+  exists Instance(story: s, status: "active")
+  not {
+    Instance(story: s, script: sc2, track: t2, status: "active")
+    SceneAction(script: sc2, action: a, track: in [ANY_TRACK, t2])
+  }
+  not Header(action: a)
+then
+  assert Deviation(story: s, script: "*", kind: "unexpected", action: a, expected: "",
+                   why: "no active script predicts '{a}' on its current track") keep
+  assert Note(event: e, why: "'{a}' is not predicted by any active script")
+end
