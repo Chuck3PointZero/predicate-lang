@@ -1,0 +1,186 @@
+## Vocabulary for a travel planner built from scripts. A leg ("take the bus from A to B") is a
+## script: it needs you to be at A, has steps, and puts you at B. Needing to be at A is itself a
+## goal, so a trip is a tree of plans, and the cheapest chain of legs is found by relaxation.
+module vocab
+
+## --- script library (content) ---
+
+## `clears` names a condition the script ends (leaving A ends "at A"); "" for none.
+template Script: state {
+  name:   str
+  cost:   int
+  clears: str = ""
+  key (name)
+}
+
+## A condition the planner may have to *achieve* first: a subgoal. At most one per script.
+template Needs: state {
+  script: str
+  cond:   str
+}
+
+## A condition that must simply hold; it is never planned for ("has money").
+template EntryCond: state {
+  script: str
+  cond:   str
+}
+
+template Result: state {
+  script: str
+  cond:   str
+}
+
+template Step: state {
+  script: str
+  seq:    int
+  action: str
+  role:   str = "self"
+  object: str = ""
+  key (script, seq)
+}
+
+## --- the world and the host's requests ---
+
+template Holds: state, input {
+  agent: str
+  cond:  str
+  key (agent, cond)
+}
+
+## A script the host reports unusable (a flight cancelled). Global: it is unusable for everyone.
+template Unavailable: state, input {
+  script: str
+  key (script)
+}
+
+## `root` is the top-level goal a subgoal belongs to (a top-level goal is its own root, set by the
+## planner); `parent` the goal that needs it; `epoch` the replanning generation that created it.
+template Goal: state, input {
+  id:     str
+  agent:  str
+  cond:   str
+  root:   str = ""
+  parent: str = ""
+  epoch:  int = 0
+  key (id)
+}
+
+template Reported: event, input {
+  goal:   str
+  action: str
+  ok:     bool = true
+}
+
+## --- planner state ---
+
+## Replanning generation for a top-level goal. A failure starts a new one, which retires every
+## plan, cost and subgoal of the old one.
+template Epoch: state, output {
+  root: str
+  n:    int
+  key (root)
+}
+
+## Cheapest known cost to bring about `cond` for a goal, and the script that does it ("" if it
+## already holds). Improved in place until no cheaper chain exists.
+template Cost: state, output {
+  root:  str
+  epoch: int
+  cond:  str
+  cost:  int
+  via:   str
+  key (root, epoch, cond)
+}
+
+template Plan: state, output {
+  goal:   str
+  root:   str
+  script: str
+  epoch:  int
+  status: str = "active"
+  key (goal)
+}
+
+template Done: state, output {
+  goal:   str
+  root:   str
+  script: str
+  epoch:  int
+  seq:    int
+  key (goal, script, epoch, seq)
+}
+
+## A completed plan's effect on the world has been applied (once).
+template Applied: state, output {
+  goal:  str
+  root:  str
+  epoch: int
+  cond:  str
+  kind:  str
+  key (goal, epoch, cond, kind)
+}
+
+## A trip that must replan because a script it planned to use became unavailable. The replan
+## happens when nothing holds it back (`Hold`).
+template Flagged: state, output {
+  root:  str
+  epoch: int
+  key (root, epoch)
+}
+
+## Something is in progress for this trip that must not be abandoned: the host may use it to
+## defer a replan to a safe point. Nothing in this project asserts it, so replans are immediate.
+template Hold: state, output {
+  root: str
+}
+
+## --- derived ---
+
+template Unmet: state, output {
+  root:   str
+  script: str
+  cond:   str
+}
+
+template Usable: state, output {
+  root:   str
+  script: str
+}
+
+## A plan whose subgoal has not been achieved yet.
+template Waiting: state, output {
+  goal: str
+}
+
+template Pending: state, output {
+  goal:   str
+  root:   str
+  seq:    int
+  action: str
+  role:   str
+  object: str
+}
+
+## --- what the host reads ---
+
+template Next: state, output {
+  root:   str
+  goal:   str
+  seq:    int
+  action: str
+  role:   str
+  object: str
+}
+
+template Achieved: state, output {
+  goal:  str
+  agent: str
+  cond:  str
+}
+
+template NoPlan: state, output {
+  goal: str
+  cond: str
+}
+
+fn subgoal_id(parent: str, cond: str) -> str = "{parent}/{cond}"

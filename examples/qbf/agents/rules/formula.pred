@@ -1,0 +1,73 @@
+# The formula, learned knowledge, and the proof rules every agent shares.
+#
+# Literals are DIMACS integers. qs[v] is "e" or "a" and bs[v] the prefix block of variable
+# v (block 0 is outermost); index 0 is unused.
+module formula
+use vocab.*
+
+template Formula: state { nvars: int; nclauses: int; qs: list[str]; bs: list[int] }
+template Matrix: state  { clauses: list[list[int]]; loaded: int }
+
+## Clauses (matrix and learned) and cubes (learned), with one fact per literal so the rule
+## engine can join on variables.
+template Clause: state { id: str; lits: list[int]; origin: str }      ## origin: m | own | foreign
+template Lit: state    { c: str; v: int; pos: bool; q: str; b: int }
+template Cube: state   { id: str; lits: list[int]; origin: str }
+template CLit: state   { k: str; v: int; pos: bool; q: str; b: int }
+
+fn parse_lits(s: str) -> list[int] = [int(x) for x in split(s, " ") if x != ""]
+fn show_lits(ls: list[int]) -> str = join(ls, " ")
+
+## Sorted, without duplicates: the canonical form of a clause or cube.
+fn canon(ls: list[int]) -> list[int] =
+  fold(sorted(ls), [], (acc, l) => if len(acc) > 0 and acc[len(acc) - 1] == l then acc else acc + [l])
+
+## Universal reduction (clauses) and existential reduction (cubes): drop the literals of
+## the reducible quantifier that are inner to every literal of the other quantifier.
+fn reduce(ls: list[int], kind: str, qs: list[str], bs: list[int]) -> list[int] =
+  let drop = if kind == "clause" then "a" else "e",
+      kept = if kind == "clause" then "e" else "a",
+      levels = [bs[abs(l)] for l in ls if qs[abs(l)] == kept],
+      top = if len(levels) > 0 then max(levels) else -1
+  in canon([l for l in ls if not (qs[abs(l)] == drop and bs[abs(l)] > top)])
+
+## Resolution (clauses) or consensus (cubes) on variable p.
+fn resolve(x: list[int], y: list[int], p: int) -> list[int] =
+  canon([l for l in x if abs(l) != p] + [l for l in y if abs(l) != p])
+
+fn tautological(ls: list[int]) -> bool = any((0 - l) in ls for l in ls)
+
+## A Q-resolution step needs an existential pivot, consensus a universal one; the pivot
+## must occur with opposite signs, and nothing else may clash.
+fn valid_step(x: list[int], y: list[int], p: int, kind: str, qs: list[str]) -> bool =
+  p > 0 and p < len(qs)
+  and qs[p] == (if kind == "clause" then "e" else "a")
+  and ((p in x and (0 - p) in y) or ((0 - p) in x and p in y))
+  and not tautological(resolve(x, y, p))
+
+## A model cube is consistent and meets every matrix clause.
+fn valid_model(cube: list[int], matrix: list[list[int]], nvars: int) -> bool =
+  not tautological(cube)
+  and all(abs(l) >= 1 and abs(l) <= nvars for l in cube)
+  and all(any(l in cube for l in cl) for cl in matrix)
+
+test pred reduce {
+  # e1 a2 e3 a4: in (1 4) the universal 4 is inner to every existential, so it goes
+  reduce([1, 4], "clause", ["-", "e", "a", "e", "a"], [-1, 0, 1, 2, 3]) == [1]
+  reduce([2, 3], "clause", ["-", "e", "a", "e", "a"], [-1, 0, 1, 2, 3]) == [2, 3]
+  # cubes: existentials inner to every universal go
+  reduce([2, 3], "cube", ["-", "e", "a", "e", "a"], [-1, 0, 1, 2, 3]) == [2]
+  reduce([1, 4], "cube", ["-", "e", "a", "e", "a"], [-1, 0, 1, 2, 3]) == [1, 4]
+  reduce([], "cube", ["-", "e"], [-1, 0]) == []
+}
+
+test pred valid_step {
+  valid_step([1, 2], [-1, 3], 1, "clause", ["-", "e", "e", "e"])
+  not valid_step([1, 2], [-1, -2], 1, "clause", ["-", "e", "e", "e"])      # clash on 2
+  not valid_step([1, 2], [-1, 3], 1, "cube", ["-", "e", "e", "e"])         # cube pivot must be universal
+  not valid_step([1, 2], [1, 3], 1, "clause", ["-", "e", "e", "e"])        # same sign
+}
+
+test pred canon {
+  canon([3, -1, 3, 2]) == [-1, 2, 3]
+}

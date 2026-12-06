@@ -1,0 +1,322 @@
+## Travel planning from scripts. Bands: sense (derive and retire stale state), guard (relax
+## costs), procedure (choose, expand, execute), advice (report), so each stage sees settled input.
+module plan
+use vocab.*
+
+# ---- derive -------------------------------------------------------------------
+
+rule adopt_goal
+  salience sense
+when
+  g = Goal(id: i, root: "", parent: "")
+then
+  modify g(root: i)
+end
+
+rule start_epoch
+  salience sense
+when
+  Goal(id: r, root: r)
+  not Epoch(root: r)
+then
+  assert Epoch(root: r, n: 1) keep
+end
+
+rule unmet_entry
+  salience sense
+when
+  Goal(id: r, root: r, agent: a)
+  EntryCond(script: sc, cond: c)
+  not Holds(agent: a, cond: c)
+then
+  assert Unmet(root: r, script: sc, cond: c)
+end
+
+rule usable
+  salience sense
+when
+  Goal(id: r, root: r)
+  Script(name: sc)
+  not Unavailable(script: sc)
+  not Unmet(root: r, script: sc)
+then
+  assert Usable(root: r, script: sc)
+end
+
+rule waiting
+  salience sense
+when
+  Plan(goal: g, root: r, script: sc)
+  Goal(id: r, root: r, agent: a)
+  Needs(script: sc, cond: e)
+  not Holds(agent: a, cond: e)
+then
+  assert Waiting(goal: g)
+end
+
+rule pending_step
+  salience sense
+when
+  Plan(goal: g, root: r, script: sc, epoch: ep, status: "active")
+  not Waiting(goal: g)
+  Step(script: sc, seq: k, action: a, role: ro, object: o)
+  not Done(goal: g, script: sc, epoch: ep, seq: k)
+then
+  assert Pending(goal: g, root: r, seq: k, action: a, role: ro, object: o)
+end
+
+rule next_step
+  salience sense
+when
+  Pending(goal: g, root: r, seq: k, action: a, role: ro, object: o)
+  not Pending(goal: g, seq: < k)
+then
+  assert Next(root: r, goal: g, seq: k, action: a, role: ro, object: o)
+end
+
+rule achieved
+  salience sense
+when
+  Goal(id: r, root: r, agent: a, cond: c)
+  Holds(agent: a, cond: c)
+then
+  assert Achieved(goal: r, agent: a, cond: c)
+end
+
+# ---- retire the previous epoch -------------------------------------------------
+
+rule stale_plan
+  salience sense
+when
+  Epoch(root: r, n: ep)
+  p = Plan(root: r, epoch: != ep)
+then
+  retract p
+end
+
+rule stale_done
+  salience sense
+when
+  Epoch(root: r, n: ep)
+  d = Done(root: r, epoch: != ep)
+then
+  retract d
+end
+
+rule stale_cost
+  salience sense
+when
+  Epoch(root: r, n: ep)
+  c = Cost(root: r, epoch: != ep)
+then
+  retract c
+end
+
+rule stale_applied
+  salience sense
+when
+  Epoch(root: r, n: ep)
+  a = Applied(root: r, epoch: != ep)
+then
+  retract a
+end
+
+rule stale_subgoal
+  salience sense
+when
+  Epoch(root: r, n: ep)
+  g = Goal(root: r, parent: != "", epoch: != ep)
+then
+  retract g
+end
+
+# ---- relax: cheapest cost to reach each condition --------------------------------
+
+rule seed_cost
+  salience guard
+when
+  Epoch(root: r, n: ep)
+  Goal(id: r, root: r, agent: a)
+  Holds(agent: a, cond: c)
+  not Cost(root: r, epoch: ep, cond: c)
+then
+  assert Cost(root: r, epoch: ep, cond: c, cost: 0, via: "") keep
+end
+
+rule seed_cost_improves
+  salience guard
+when
+  Epoch(root: r, n: ep)
+  Goal(id: r, root: r, agent: a)
+  Holds(agent: a, cond: c)
+  old = Cost(root: r, epoch: ep, cond: c, cost: > 0)
+then
+  modify old(cost: 0, via: "")
+end
+
+rule relax_new
+  salience guard
+when
+  Epoch(root: r, n: ep)
+  Usable(root: r, script: sc)
+  Needs(script: sc, cond: e)
+  Cost(root: r, epoch: ep, cond: e, cost: k1)
+  Script(name: sc, cost: k2)
+  Result(script: sc, cond: c)
+  not Cost(root: r, epoch: ep, cond: c)
+then
+  assert Cost(root: r, epoch: ep, cond: c, cost: k1 + k2, via: sc) keep
+end
+
+rule relax_improve
+  salience guard
+when
+  Epoch(root: r, n: ep)
+  Usable(root: r, script: sc)
+  Needs(script: sc, cond: e)
+  Cost(root: r, epoch: ep, cond: e, cost: k1)
+  Script(name: sc, cost: k2)
+  Result(script: sc, cond: c)
+  let total = k1 + k2
+  old = Cost(root: r, epoch: ep, cond: c, cost: > total)
+then
+  modify old(cost: total, via: sc)
+end
+
+# ---- choose and expand ------------------------------------------------------------
+
+rule select_script
+  salience procedure
+when
+  Goal(id: g, root: r, agent: a, cond: c)
+  Epoch(root: r, n: ep)
+  not Holds(agent: a, cond: c)
+  not Plan(goal: g)
+  Cost(root: r, epoch: ep, cond: c, via: sc & != "")
+then
+  assert Plan(goal: g, root: r, script: sc, epoch: ep) keep
+end
+
+## What a chosen script needs becomes a goal of its own.
+rule expand_subgoal
+  salience procedure
+when
+  Plan(goal: g, root: r, script: sc, epoch: ep)
+  Goal(id: g, agent: a)
+  Needs(script: sc, cond: e)
+  not Holds(agent: a, cond: e)
+  let sid = subgoal_id(g, e)
+  not Goal(id: sid)
+then
+  assert Goal(id: sid, agent: a, cond: e, root: r, parent: g, epoch: ep) keep
+end
+
+# ---- execute ----------------------------------------------------------------------
+
+## A report is consumed when handled: an event stays visible for the whole run.
+rule step_done
+  salience procedure
+when
+  e = Reported(goal: g, action: a, ok: true)
+  Plan(goal: g, root: r, script: sc, epoch: ep, status: "active")
+  Next(goal: g, seq: k, action: a)
+then
+  assert Done(goal: g, root: r, script: sc, epoch: ep, seq: k) keep
+  retract e
+end
+
+## A failure makes the script unusable and starts a new epoch, so the whole trip is replanned
+## from wherever the agent now is.
+rule step_failed
+  salience procedure
+when
+  e = Reported(goal: g, ok: false)
+  Plan(goal: g, root: r, script: sc, status: "active")
+  ev = Epoch(root: r, n: cur)
+then
+  assert Unavailable(script: sc) keep
+  modify ev(n: cur + 1)
+  retract e
+end
+
+## A script declared unavailable (the host says a flight is cancelled, or a step failed) flags every
+## trip whose current plan was going to use it. A flagged trip replans from where it is as soon as
+## nothing holds it back; with no `Hold` that is immediately. A trip whose step failed has already
+## moved to its new epoch, so it is not flagged for the old one.
+rule flag_for_replan
+  salience procedure
+when
+  Unavailable(script: sc)
+  Plan(root: r, script: sc, epoch: ep, status: "active")
+  Epoch(root: r, n: ep)
+then
+  assert Flagged(root: r, epoch: ep) keep
+end
+
+rule replan_flagged
+  salience procedure
+when
+  Flagged(root: r, epoch: ep)
+  ev = Epoch(root: r, n: ep)
+  not Hold(root: r)
+then
+  modify ev(n: ep + 1)
+end
+
+rule stale_flagged
+  salience sense
+when
+  Epoch(root: r, n: ep)
+  f = Flagged(root: r, epoch: != ep)
+then
+  retract f
+end
+
+rule plan_complete
+  salience procedure
+when
+  p = Plan(goal: g, status: "active")
+  not Pending(goal: g)
+  not Waiting(goal: g)
+then
+  modify p(status: "complete")
+end
+
+## Effects are applied once per completed plan; `Applied` is the record that they were.
+rule apply_result
+  salience procedure
+when
+  Plan(goal: g, root: r, script: sc, epoch: ep, status: "complete")
+  Goal(id: g, agent: a)
+  Result(script: sc, cond: c)
+  not Applied(goal: g, epoch: ep, cond: c, kind: "result")
+then
+  assert Holds(agent: a, cond: c) keep
+  assert Applied(goal: g, root: r, epoch: ep, cond: c, kind: "result") keep
+end
+
+rule apply_clear
+  salience procedure
+when
+  Plan(goal: g, root: r, script: sc, epoch: ep, status: "complete")
+  Goal(id: g, agent: a)
+  Script(name: sc, clears: x & != "")
+  h = Holds(agent: a, cond: x)
+  not Applied(goal: g, epoch: ep, cond: x, kind: "clear")
+then
+  retract h
+  assert Applied(goal: g, root: r, epoch: ep, cond: x, kind: "clear") keep
+end
+
+# ---- report -----------------------------------------------------------------------
+
+rule no_plan
+  salience advice
+when
+  Goal(id: r, root: r, agent: a, cond: c)
+  Epoch(root: r, n: ep)
+  not Holds(agent: a, cond: c)
+  not Cost(root: r, epoch: ep, cond: c)
+then
+  assert NoPlan(goal: r, cond: c)
+end

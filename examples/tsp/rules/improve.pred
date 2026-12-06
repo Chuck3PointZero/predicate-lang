@@ -1,0 +1,14 @@
+# Phase 3: 2-opt local search. Any improving pair rewrites the incumbent; the phase ends
+# when no pair improves it (a 2-opt local optimum).
+module improve (strategy: recency)
+use vocab.*
+
+rule two_opt_step
+when
+  inc = Incumbent(order: o, cost: c)
+  Metric(m: m)
+  Pair(i: i, j: j)
+  check gain(m, o, i, j) > 0
+then
+  modify inc(order: two_opt(o, i, j), cost: c - gain(m, o, i, j), source: "2-opt")
+end

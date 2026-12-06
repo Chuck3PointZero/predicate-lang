@@ -1,0 +1,7 @@
+Book(isbn: "1", title: "Dune")
+Book(isbn: "2", title: "Emma")
+Member(id: "ana", name: "Ana")
+Member(id: "bo", name: "Bo")
+Loan(isbn: "1", member: "ana", due: 10)
+Hold(isbn: "2", member: "bo", since: 3)
+Today(day: 16)

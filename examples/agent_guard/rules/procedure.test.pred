@@ -1,0 +1,61 @@
+# rules/procedure.test.pred
+use vocab.*
+
+test "test-failure procedure end to end" {
+  given { Self(agent: "be-1", roles: ["backend"]) }
+
+  hook on-test-result { TestRun(agent: "be-1", selected: [], failed: ["test_retry_backoff"]) }
+  expect fired sense.test_failures, procedure.tf_start
+  expect Phase(proc: "test_failure", step: "isolate", subject: "test_retry_backoff")
+
+  hook pre-tool-use { ToolCallProposed(agent: "be-1", tool: "edit", args: {"path": "services/retry.py"}) }
+  expect verdict block rule "R6a"
+
+  hook on-test-result { TestRun(agent: "be-1", selected: ["test_retry_backoff"], failed: ["test_retry_backoff"]) }
+  expect Phase(step: "fix", subject: "test_retry_backoff")
+  expect no Obligation(do: "rerun_alone")
+
+  hook pre-tool-use { ToolCallProposed(agent: "be-1", tool: "edit", args: {"path": "tests/test_retry_backoff.py"}) }
+  expect verdict block rule "R6b"
+  expect output ReviewRequest(subject: "test_retry_backoff", role: "reviewer")
+
+  assert Approval(subject: "test_retry_backoff", by: "rv-1", role: "reviewer")
+  hook pre-tool-use { ToolCallProposed(agent: "be-1", tool: "edit", args: {"path": "tests/test_retry_backoff.py"}) }
+  expect verdict allow
+  expect no ReviewRequest(subject: "test_retry_backoff")      # closed by decide.review_request_closed
+
+  hook on-test-result { TestRun(agent: "be-1", selected: ["test_retry_backoff"], failed: []) }
+  expect fired procedure.tf_done
+  expect no Phase(subject: "test_retry_backoff")
+}
+
+test "judgment can suggest review but never unlock an edit" {
+  given {
+    Self(agent: "be-1", roles: ["backend"])
+    Phase(proc: "test_failure", step: "fix", subject: "test_parse_headers")
+  }
+  judge test_looks_wrong(about: "test_parse_headers") = yes conf 0.97
+  run
+  expect fired judge.tf_suggest_early_review
+  hook pre-tool-use { ToolCallProposed(agent: "be-1", tool: "edit", args: {"path": "tests/test_parse_headers.py"}) }
+  expect verdict block rule "R6b"
+}
+
+test "schema rules don't fire for a web-only commit" {
+  given { Self(agent: "fe-1", roles: ["frontend"]) }
+  hook pre-commit {
+    ProposedCommit(agent: "fe-1", branch: "agent/frontend/nav", subject: "Fix nav focus ring",
+                   body: "Keyboard users lost focus.", files: ["web/nav.ts"], changed_lines: 8, tree: "t2")
+  }
+  expect not fired guard.schema_needs_version_bump, decide.schema_needs_review
+  expect verdict allow
+}
+
+test "shell writes into generated/ are caught" {
+  given { Self(agent: "be-1", roles: ["backend"]) }
+  hook pre-tool-use {
+    ToolCallProposed(agent: "be-1", tool: "shell", args: {"cmd": "sed -i 's/v1/v2/' generated/client.ts"})
+  }
+  expect order sense.shell_writes, guard.no_generated_edits
+  expect verdict block rule "R2"
+}

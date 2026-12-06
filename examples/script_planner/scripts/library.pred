@@ -1,0 +1,33 @@
+## A small library of ways to be fed. Costs are made-up units of effort.
+module library
+use vocab.*
+
+facts cook_at_home @id(L1) {
+  Script(name: "cook_at_home", cost: 10)
+  EntryCond(script: "cook_at_home", cond: "has food at home")
+  Step(script: "cook_at_home", seq: 1, action: "cook", role: "self", object: "meal")
+  Step(script: "cook_at_home", seq: 2, action: "eat",  role: "self", object: "meal")
+  Result(script: "cook_at_home", cond: "fed")
+}
+
+facts order_takeout @id(L2) {
+  Script(name: "order_takeout", cost: 15)
+  EntryCond(script: "order_takeout", cond: "has phone")
+  EntryCond(script: "order_takeout", cond: "has money")
+  Step(script: "order_takeout", seq: 1, action: "call",  role: "self",     object: "restaurant")
+  Step(script: "order_takeout", seq: 2, action: "pay",   role: "self",     object: "delivery")
+  Step(script: "order_takeout", seq: 3, action: "wait",  role: "self")
+  Step(script: "order_takeout", seq: 4, action: "eat",   role: "self",     object: "meal")
+  Result(script: "order_takeout", cond: "fed")
+}
+
+facts restaurant @id(L3) {
+  Script(name: "restaurant", cost: 20)
+  EntryCond(script: "restaurant", cond: "has money")
+  Step(script: "restaurant", seq: 1, action: "enter", role: "self",   object: "restaurant")
+  Step(script: "restaurant", seq: 2, action: "order", role: "self",   object: "food")
+  Step(script: "restaurant", seq: 3, action: "eat",   role: "self",   object: "food")
+  Step(script: "restaurant", seq: 4, action: "pay",   role: "self",   object: "check")
+  Step(script: "restaurant", seq: 5, action: "leave", role: "self")
+  Result(script: "restaurant", cond: "fed")
+}

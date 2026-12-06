@@ -1,0 +1,318 @@
+# The tuple space.
+#
+# Every client operation arrives as one Request event (the host assigns `seq`, the
+# arrival order). Rules store tuples, answer with Reply facts, and park requests that
+# cannot be answered yet as Waiting facts; a later `out` or `eval` wakes them.
+#
+#   out    store a concrete tuple
+#   eval   compute the tuple's ("eval", name) fields, then store it like out
+#   in     take a matching tuple; block until one exists
+#   rd     read a matching tuple without taking it; block until one exists
+#   inp    like in, but answer "none" instead of blocking
+#   rdp    like rd, but answer "none" instead of blocking
+#   cancel withdraw one of the same client's blocked requests (a REST timeout, a
+#          dropped connection)
+#   event, renew, unevent   leased subscriptions: see events.pred
+#   claim  make a tuple type (its first field) yours: from then on the space refuses
+#          out and eval of that type from any other client. Unclaimed types are shared.
+#
+# Which matching tuple `in`/`rd` gets is unspecified, as in Linda. Blocked requests are
+# served fairly: readers see a new tuple before a taker removes it, and among takers the
+# one that has waited longest gets it.
+module space (strategy: recency)
+use fields.*
+use evalfns.*
+
+template Request: event, input {
+  seq:    int
+  client: str
+  rid:    str                                  ## request id, unique per client
+  op:     str
+  fields: list[tuple[str, str]] = []           ## the tuple (out, eval) or pattern (in, rd, …)
+  args:   list[list[tuple[str, str]]] = []     ## eval: the arguments of each field
+  target: str = ""                             ## cancel: the rid to withdraw; renew/unevent: the subscription
+  now:    int = 0                              ## host clock in milliseconds (leases)
+  lease:  int = 0                              ## event/renew: lease length in milliseconds
+  existing: bool = true                        ## event: also deliver tuples already in the space
+}
+
+## Tuples, blocked requests and subscriptions carry their index key, (arity, head) from
+## fields.head_key, and every rule that matches a pattern against a tuple joins on it. The
+## engine hashes those joins, so an `in` meets only the tuples that could match it, and a new
+## tuple meets only the waiters (and subscribers) that could want it. A pattern that starts
+## with a formal has head "" and is joined on arity alone (the second `any` branch).
+
+## Marks a tuple that just entered the space, so subscribers can be told (events.pred).
+template Arrived: state { seq: int; arity: int; head: str; fields: list[tuple[str, str]] }
+
+template Tuple: state   { seq: int; arity: int; head: str; fields: list[tuple[str, str]]; writer: str = "" }
+template Waiting: state {
+  seq: int; client: str; rid: str; op: str
+  arity: int; head: str; pattern: list[tuple[str, str]]
+}
+
+## The index key of a request's tuple or pattern. Request is an input, so the key is derived
+## here; it is part of the same occurrence and goes with it.
+template Key: event { seq: int; arity: int; head: str }
+
+## Who owns a tuple type (the index key of its first field, e.g. "str:lemma.P").
+template Writer: state { head: str; client: str; key (head) }
+
+template Reply: state, output {
+  client: str
+  rid:    str
+  status: str                                  ## ok | none | cancelled | error: …
+  fields: list[tuple[str, str]] = []
+}
+
+rule index_request
+  salience sense
+when
+  Request(seq: s, fields: f)
+then
+  assert Key(seq: s, arity: len(f), head: head_key(f))      ## lasts as long as the request
+end
+
+# ---- storing -------------------------------------------------------------------
+
+rule out
+  salience guard
+when
+  Request(seq: s, client: c, rid: id, op: "out", fields: f)
+  check concrete(f)
+  Key(seq: s, head: h)
+  not Writer(head: h, client: != c)
+then
+  assert Tuple(seq: s, arity: len(f), head: head_key(f), fields: f, writer: c) keep
+  assert Arrived(seq: s, arity: len(f), head: head_key(f), fields: f) keep
+  assert Reply(client: c, rid: id, status: "ok") keep
+end
+
+rule eval
+  salience guard
+when
+  Request(seq: s, client: c, rid: id, op: "eval", fields: f, args: a)
+  let v = evaluate(f, a)
+  check concrete(v)
+  not Writer(head: == head_key(v), client: != c)
+then
+  assert Tuple(seq: s, arity: len(v), head: head_key(v), fields: v, writer: c) keep
+  assert Arrived(seq: s, arity: len(v), head: head_key(v), fields: v) keep
+  assert Reply(client: c, rid: id, status: "ok", fields: v) keep
+end
+
+rule eval_error
+  salience guard
+when
+  Request(client: c, rid: id, op: "eval", fields: f, args: a)
+  let v = evaluate(f, a)
+  check any(x.0 == "error" for x in v)
+then
+  assert Reply(client: c, rid: id, status: "error: " + first_error(v)) keep
+end
+
+# ---- tuple types and their writers ---------------------------------------------
+
+rule claim
+  salience guard
+when
+  Request(seq: s, client: c, rid: id, op: "claim", fields: f)
+  Key(seq: s, head: h & != "")
+  check len(f) == 1
+  not Writer(head: h, client: != c)
+then
+  assert Writer(head: h, client: c) keep
+  assert Reply(client: c, rid: id, status: "ok") keep
+end
+
+rule claim_taken
+  salience guard
+when
+  Request(seq: s, client: c, rid: id, op: "claim")
+  Key(seq: s, head: h)
+  Writer(head: h, client: w & != c)
+then
+  assert Reply(client: c, rid: id, status: "error: tuple type " + h + " belongs to " + w) keep
+end
+
+rule not_the_writer
+  salience guard
+when
+  Request(seq: s, client: c, rid: id, op: "out")
+  Key(seq: s, head: h)
+  Writer(head: h, client: w & != c)
+then
+  assert Reply(client: c, rid: id, status: "error: tuple type " + h + " belongs to " + w) keep
+end
+
+rule eval_not_the_writer
+  salience guard
+when
+  Request(client: c, rid: id, op: "eval", fields: f, args: a)
+  let v = evaluate(f, a)
+  check concrete(v)
+  Writer(head: == head_key(v), client: w & != c)
+then
+  assert Reply(client: c, rid: id, status: "error: tuple type " + head_key(v) + " belongs to " + w) keep
+end
+
+# ---- reading and taking --------------------------------------------------------
+
+rule take
+  salience guard
+when
+  r = Request(seq: s, client: c, rid: id, op: in ["in", "inp"], fields: p)
+  any {
+    Key(seq: s, arity: n, head: h & != "")
+    t = Tuple(arity: n, head: h, fields: f)
+  } or {
+    Key(seq: s, arity: n, head: "")
+    t = Tuple(arity: n, fields: f)
+  }
+  check tuple_matches(p, f)
+then
+  retract r
+  retract t
+  assert Reply(client: c, rid: id, status: "ok", fields: f) keep
+end
+
+rule read
+  salience guard
+when
+  r = Request(seq: s, client: c, rid: id, op: in ["rd", "rdp"], fields: p)
+  any {
+    Key(seq: s, arity: n, head: h & != "")
+    Tuple(arity: n, head: h, fields: f)
+  } or {
+    Key(seq: s, arity: n, head: "")
+    Tuple(arity: n, fields: f)
+  }
+  check tuple_matches(p, f)
+then
+  retract r
+  assert Reply(client: c, rid: id, status: "ok", fields: f) keep
+end
+
+rule block
+  salience procedure
+when
+  Request(seq: s, client: c, rid: id, op: o & in ["in", "rd"], fields: p)
+  check valid_pattern(p)
+  any {
+    Key(seq: s, arity: n, head: h & != "")
+    not {
+      Tuple(arity: n, head: h, fields: f)
+      check tuple_matches(p, f)
+    }
+  } or {
+    Key(seq: s, arity: n, head: "")
+    not {
+      Tuple(arity: n, fields: f)
+      check tuple_matches(p, f)
+    }
+  }
+then
+  assert Waiting(seq: s, client: c, rid: id, op: o, arity: len(p), head: head_key(p), pattern: p) keep
+end
+
+rule nothing_there
+  salience procedure
+when
+  Request(seq: s, client: c, rid: id, op: in ["inp", "rdp"], fields: p)
+  any {
+    Key(seq: s, arity: n, head: h & != "")
+    not {
+      Tuple(arity: n, head: h, fields: f)
+      check tuple_matches(p, f)
+    }
+  } or {
+    Key(seq: s, arity: n, head: "")
+    not {
+      Tuple(arity: n, fields: f)
+      check tuple_matches(p, f)
+    }
+  }
+then
+  assert Reply(client: c, rid: id, status: "none") keep
+end
+
+# ---- waking blocked requests ---------------------------------------------------
+
+## Readers first: every blocked reader sees a new tuple before a taker can remove it.
+rule wake_reader
+  salience obligation
+when
+  any {
+    w = Waiting(client: c, rid: id, op: "rd", arity: n, head: h & != "", pattern: p)
+    Tuple(arity: n, head: h, fields: f)
+  } or {
+    w = Waiting(client: c, rid: id, op: "rd", arity: n, head: "", pattern: p)
+    Tuple(arity: n, fields: f)
+  }
+  check tuple_matches(p, f)
+then
+  retract w
+  assert Reply(client: c, rid: id, status: "ok", fields: f) keep
+end
+
+## The taker that has waited longest gets the tuple. Only waiters with the tuple's key, or
+## with head "", could want it, so those are the only ones compared.
+rule wake_taker
+  salience procedure
+when
+  any {
+    w = Waiting(seq: s, client: c, rid: id, op: "in", arity: n, head: th & != "", pattern: p)
+    t = Tuple(arity: n, head: th, fields: f)
+  } or {
+    w = Waiting(seq: s, client: c, rid: id, op: "in", arity: n, head: "", pattern: p)
+    t = Tuple(arity: n, head: th, fields: f)
+  }
+  check tuple_matches(p, f)
+  not {
+    Waiting(seq: s2 & < s, op: "in", arity: n, head: th, pattern: p2)
+    check tuple_matches(p2, f)
+  }
+  not {
+    Waiting(seq: s2 & < s, op: "in", arity: n, head: "", pattern: p2)
+    check tuple_matches(p2, f)
+  }
+then
+  retract w
+  retract t
+  assert Reply(client: c, rid: id, status: "ok", fields: f) keep
+end
+
+# ---- cancelling ----------------------------------------------------------------
+
+rule cancel
+  salience guard
+when
+  Request(client: c, rid: id, op: "cancel", target: t)
+  w = Waiting(client: c, rid: t)
+then
+  retract w
+  assert Reply(client: c, rid: id, status: "cancelled") keep
+end
+
+rule cancel_nothing
+  salience procedure
+when
+  Request(client: c, rid: id, op: "cancel", target: t)
+  not Waiting(client: c, rid: t)
+then
+  assert Reply(client: c, rid: id, status: "none") keep
+end
+
+# ---- everything else -----------------------------------------------------------
+
+## A request that produced neither a reply nor a wait is malformed: say so.
+rule unanswered
+  salience cleanup
+when
+  Request(client: c, rid: id, op: o, fields: f)
+  not Reply(client: c, rid: id)
+  not Waiting(client: c, rid: id)
+then
+  assert Reply(client: c, rid: id,
+               status: "error: cannot " + o + " " + str(len(f)) + " field(s) as given") keep
+end

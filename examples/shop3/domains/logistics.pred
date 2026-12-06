@@ -1,0 +1,255 @@
+## SHOP3's logistics domain (shop3/examples/logistic/logistic.lisp, domain logistics): trucks move packages
+## within a city, airplanes between cities; protections keep a truck or airplane where it is while a package is
+## loaded; :immediate tasks make the loading and driving happen at once. Each rule quotes its original's
+## SHOP3-syntax head. Written from the behaviour of that file; the compared results are in oracle/.
+##
+## Operators are SHOP1-style (delete list, add list, no precondition). A (:protection a) in a delete list
+## cancels a protection, in an add list it starts one.
+module derive
+use vocab.*
+
+# ---- operators ---------------------------------------------------------------------------------------------------
+## (:operator (!load-truck ?obj ?truck ?loc) ((obj-at ?obj ?loc) (:protection (truck-at ?truck ?loc))) ((in-truck ?obj ?truck)))
+rule lg_op_load_truck
+when
+  Head(plan: p, domain: "logistics", task: t, name: "!load-truck", args: xs, nums: ns)
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [0.0], kind: "op", oname: "!load-truck",
+                oargs: xs, onums: ns, dels: [("obj-at", [xs[0], xs[2]], none)],
+                pdel: [("truck-at", [xs[1], xs[2]], false)], adds: [("in-truck", [xs[0], xs[1]], none)])
+end
+
+## (:operator (!unload-truck ?obj ?truck ?loc) ((in-truck ?obj ?truck) (:protection (truck-at ?truck ?loc))) ((obj-at ?obj ?loc)))
+rule lg_op_unload_truck
+when
+  Head(plan: p, domain: "logistics", task: t, name: "!unload-truck", args: xs, nums: ns)
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [0.0], kind: "op", oname: "!unload-truck",
+                oargs: xs, onums: ns, dels: [("in-truck", [xs[0], xs[1]], none)],
+                pdel: [("truck-at", [xs[1], xs[2]], false)], adds: [("obj-at", [xs[0], xs[2]], none)])
+end
+
+## (:operator (!load-airplane ?obj ?airplane ?loc) ((obj-at ?obj ?loc) (:protection (airplane-at ?airplane ?loc))) ((in-airplane ?obj ?airplane)))
+rule lg_op_load_airplane
+when
+  Head(plan: p, domain: "logistics", task: t, name: "!load-airplane", args: xs, nums: ns)
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [0.0], kind: "op", oname: "!load-airplane",
+                oargs: xs, onums: ns, dels: [("obj-at", [xs[0], xs[2]], none)],
+                pdel: [("airplane-at", [xs[1], xs[2]], false)], adds: [("in-airplane", [xs[0], xs[1]], none)])
+end
+
+## (:operator (!unload-airplane ?obj ?airplane ?loc) ((in-airplane ?obj ?airplane) (:protection (airplane-at ?airplane ?loc))) ((obj-at ?obj ?loc)))
+rule lg_op_unload_airplane
+when
+  Head(plan: p, domain: "logistics", task: t, name: "!unload-airplane", args: xs, nums: ns)
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [0.0], kind: "op", oname: "!unload-airplane",
+                oargs: xs, onums: ns, dels: [("in-airplane", [xs[0], xs[1]], none)],
+                pdel: [("airplane-at", [xs[1], xs[2]], false)], adds: [("obj-at", [xs[0], xs[2]], none)])
+end
+
+## (:operator (!drive-truck ?truck ?loc-from ?loc-to) ((truck-at ?truck ?loc-from)) ((truck-at ?truck ?loc-to) (:protection (truck-at ?truck ?loc-to))))
+rule lg_op_drive_truck
+when
+  Head(plan: p, domain: "logistics", task: t, name: "!drive-truck", args: xs, nums: ns)
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [0.0], kind: "op", oname: "!drive-truck",
+                oargs: xs, onums: ns, dels: [("truck-at", [xs[0], xs[1]], none)],
+                adds: [("truck-at", [xs[0], xs[2]], none)], padd: [("truck-at", [xs[0], xs[2]], false)])
+end
+
+## (:operator (!fly-airplane ?airplane ?airport-from ?airport-to) ((airplane-at ?airplane ?airport-from))
+##            ((airplane-at ?airplane ?airport-to) (:protection (airplane-at ?airplane ?airport-to))))
+rule lg_op_fly_airplane
+when
+  Head(plan: p, domain: "logistics", task: t, name: "!fly-airplane", args: xs, nums: ns)
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [0.0], kind: "op", oname: "!fly-airplane",
+                oargs: xs, onums: ns, dels: [("airplane-at", [xs[0], xs[1]], none)],
+                adds: [("airplane-at", [xs[0], xs[2]], none)], padd: [("airplane-at", [xs[0], xs[2]], false)])
+end
+
+## (:operator (!add-protection ?g) () ((:protection ?g)) 0)      (:operator (!delete-protection ?g) ((:protection ?g)) () 0)
+rule lg_op_add_protection
+when
+  Head(plan: p, domain: "logistics", task: t, name: "!add-protection", args: xs, nums: ns)
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [0.0], kind: "op", oname: "!add-protection",
+                oargs: xs, onums: ns, padd: [(term_head(xs[0]), term_items(term_tail(xs[0])), false)], cost: 0.0)
+end
+
+rule lg_op_delete_protection
+when
+  Head(plan: p, domain: "logistics", task: t, name: "!delete-protection", args: xs, nums: ns)
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [0.0], kind: "op", oname: "!delete-protection",
+                oargs: xs, onums: ns, pdel: [(term_head(xs[0]), term_items(term_tail(xs[0])), false)], cost: 0.0)
+end
+
+# ---- obj-at -------------------------------------------------------------------------------------------------------
+## (:method (obj-at ?obj ?loc-goal)
+##    same-city-deliver
+##    ((in-city ?loc-goal ?city-goal) (obj-at ?obj ?loc-now) (in-city ?loc-now ?city-goal) (truck ?truck ?city-goal))
+##    ((:task in-city-delivery ?truck ?obj ?loc-now ?loc-goal))
+##    different-city-deliver
+##    ((in-city ?loc-goal ?city-goal) (obj-at ?obj ?loc-now) (in-city ?loc-now ?city-now) (different ?city-goal ?city-now)
+##     (truck ?truck-now ?city-now) (truck ?truck-goal ?city-goal) (airport ?airport-now) (in-city ?airport-now ?city-now)
+##     (airport ?airport-goal) (in-city ?airport-goal ?city-goal))
+##    (:ordered (:task in-city-delivery ?truck-now ?obj ?loc-now ?airport-now)
+##              (:task air-deliver-obj ?obj ?airport-now ?airport-goal)
+##              (:task in-city-delivery ?truck-goal ?obj ?airport-goal ?loc-goal)))
+rule lg_obj_at_same_city
+when
+  Head(plan: p, domain: "logistics", task: t, name: "obj-at", args: xs)
+  Holds(plan: p, pred: "in-city", n: 2, a0: == xs[1], a1: cg, seq: q1, deleted: none)
+  Holds(plan: p, pred: "obj-at", n: 2, a0: == xs[0], a1: ln, seq: q2, deleted: none)
+  Holds(plan: p, pred: "in-city", n: 2, a0: == ln, a1: == cg, seq: q3, deleted: none)
+  Holds(plan: p, pred: "truck", n: 2, a0: tr, a1: == cg, seq: q4, deleted: none)
+then
+  assert Option(plan: p, task: t, group: "{t}/obj-at/1", brank: [1.0, 1.0, fl(q1), fl(q2), fl(q3), fl(q4)],
+                subs: seq_subs([("in-city-delivery", [tr, xs[0], ln, xs[1]], [])]))
+end
+
+rule lg_obj_at_different_city
+when
+  Head(plan: p, domain: "logistics", task: t, name: "obj-at", args: xs)
+  not {
+    Holds(plan: p, pred: "in-city", n: 2, a0: == xs[1], a1: c0, deleted: none)
+    Holds(plan: p, pred: "obj-at", n: 2, a0: == xs[0], a1: l0, deleted: none)
+    Holds(plan: p, pred: "in-city", n: 2, a0: == l0, a1: == c0, deleted: none)
+    Holds(plan: p, pred: "truck", n: 2, a1: == c0, deleted: none)
+  }
+  Holds(plan: p, pred: "in-city", n: 2, a0: == xs[1], a1: cg, seq: q1, deleted: none)
+  Holds(plan: p, pred: "obj-at", n: 2, a0: == xs[0], a1: ln, seq: q2, deleted: none)
+  Holds(plan: p, pred: "in-city", n: 2, a0: == ln, a1: cn, seq: q3, deleted: none)
+  check cg != cn
+  Holds(plan: p, pred: "truck", n: 2, a0: tn, a1: == cn, seq: q4, deleted: none)
+  Holds(plan: p, pred: "truck", n: 2, a0: tg, a1: == cg, seq: q5, deleted: none)
+  Holds(plan: p, pred: "airport", n: 1, a0: an, seq: q6, deleted: none)
+  Holds(plan: p, pred: "in-city", n: 2, a0: == an, a1: == cn, seq: q7, deleted: none)
+  Holds(plan: p, pred: "airport", n: 1, a0: ag, seq: q8, deleted: none)
+  Holds(plan: p, pred: "in-city", n: 2, a0: == ag, a1: == cg, seq: q9, deleted: none)
+then
+  assert Option(plan: p, task: t, group: "{t}/obj-at/2",
+                brank: [1.0, 2.0, fl(q1), fl(q2), fl(q3), fl(q4), fl(q5), fl(q6), fl(q7), fl(q8), fl(q9)],
+                subs: seq_subs([("in-city-delivery", [tn, xs[0], ln, an], []),
+                                ("air-deliver-obj", [xs[0], an, ag], []),
+                                ("in-city-delivery", [tg, xs[0], ag, xs[1]], [])]))
+end
+
+# ---- in-city-delivery ---------------------------------------------------------------------------------------------
+## (:method (in-city-delivery ?truck ?obj ?loc-from ?loc-to)
+##    package-already-there  ((same ?loc-from ?loc-to))  ()
+##    truck-across-town  ((in-city ?loc-from ?city) (truck ?truck ?city))
+##      (:ordered (:task truck-at ?truck ?loc-from) (:task :immediate !load-truck ?obj ?truck ?loc-from)
+##                (:task truck-at ?truck ?loc-to)   (:task :immediate !unload-truck ?obj ?truck ?loc-to)))
+rule lg_delivery_already_there
+when
+  Head(plan: p, domain: "logistics", task: t, name: "in-city-delivery", args: xs)
+  check xs[2] == xs[3]
+then
+  assert Option(plan: p, task: t, group: "{t}/in-city-delivery/1", brank: [1.0, 1.0], subs: seq_subs([]))
+end
+
+rule lg_delivery_across_town
+when
+  Head(plan: p, domain: "logistics", task: t, name: "in-city-delivery", args: xs)
+  check xs[2] != xs[3]
+  Holds(plan: p, pred: "in-city", n: 2, a0: == xs[2], a1: city, seq: q1, deleted: none)
+  Holds(plan: p, pred: "truck", n: 2, a0: == xs[0], a1: == city, seq: q2, deleted: none)
+then
+  assert Option(plan: p, task: t, group: "{t}/in-city-delivery/2", brank: [1.0, 2.0, fl(q1), fl(q2)],
+                subs: [("task", "truck-at", [xs[0], xs[2]], [], [0], true, false),
+                       ("task", "!load-truck", [xs[1], xs[0], xs[2]], [], [1], false, true),
+                       ("task", "truck-at", [xs[0], xs[3]], [], [2], false, false),
+                       ("task", "!unload-truck", [xs[1], xs[0], xs[3]], [], [3], false, true)])
+end
+
+# ---- truck-at -----------------------------------------------------------------------------------------------------
+## (:method (truck-at ?truck ?loc-to)
+##    truck-not-in-right-location  ((truck-at ?truck ?loc-from) (different ?loc-from ?loc-to))
+##      ((:task :immediate !drive-truck ?truck ?loc-from ?loc-to))
+##    truck-in-right-location  ((truck-at ?truck ?loc-from) (same ?loc-from ?loc-to))
+##      ((:task :immediate !add-protection (truck-at ?truck ?loc-to))))
+rule lg_truck_at_move
+when
+  Head(plan: p, domain: "logistics", task: t, name: "truck-at", args: xs)
+  Holds(plan: p, pred: "truck-at", n: 2, a0: == xs[0], a1: lf, seq: q, deleted: none)
+  check lf != xs[1]
+then
+  assert Option(plan: p, task: t, group: "{t}/truck-at/1", brank: [1.0, 1.0, fl(q)],
+                subs: [("task", "!drive-truck", [xs[0], lf, xs[1]], [], [0], true, true)])
+end
+
+rule lg_truck_at_there
+when
+  Head(plan: p, domain: "logistics", task: t, name: "truck-at", args: xs)
+  Holds(plan: p, pred: "truck-at", n: 2, a0: == xs[0], a1: lf, seq: q, deleted: none)
+  check lf == xs[1]
+  not {
+    Holds(plan: p, pred: "truck-at", n: 2, a0: == xs[0], a1: l2, deleted: none)
+    check l2 != xs[1]
+  }
+then
+  assert Option(plan: p, task: t, group: "{t}/truck-at/2", brank: [1.0, 2.0, fl(q)],
+                subs: [("task", "!add-protection", ["(truck-at {xs[0]} {xs[1]})"], [], [0], true, true)])
+end
+
+# ---- air-deliver-obj and fly-airplane ---------------------------------------------------------------------------------
+## (:method (air-deliver-obj ?obj ?airport-from ?airport-to)
+##    airplane-at-the-current-airport  ((airplane-at ?airplane ?airport-from))
+##      (:ordered (:task :immediate !add-protection (airplane-at ?airplane ?airport-from))
+##                (:task !load-airplane ?obj ?airplane ?airport-from) (:task fly-airplane ?airplane ?airport-to)
+##                (:task !unload-airplane ?obj ?airplane ?airport-to))
+##    fly-airplane-from-any-other-airport  ((airplane-at ?airplane ?any-airport))
+##      (:ordered (:task :immediate !fly-airplane ?airplane ?any-airport ?airport-from)
+##                (:task !load-airplane ...) (:task fly-airplane ...) (:task !unload-airplane ...)))
+rule lg_air_deliver_here
+when
+  Head(plan: p, domain: "logistics", task: t, name: "air-deliver-obj", args: xs)
+  Holds(plan: p, pred: "airplane-at", n: 2, a0: ap, a1: == xs[1], seq: q, deleted: none)
+then
+  assert Option(plan: p, task: t, group: "{t}/air-deliver-obj/1", brank: [1.0, 1.0, fl(q)],
+                subs: [("task", "!add-protection", ["(airplane-at {ap} {xs[1]})"], [], [0], true, true),
+                       ("task", "!load-airplane", [xs[0], ap, xs[1]], [], [1], false, false),
+                       ("task", "fly-airplane", [ap, xs[2]], [], [2], false, false),
+                       ("task", "!unload-airplane", [xs[0], ap, xs[2]], [], [3], false, false)])
+end
+
+rule lg_air_deliver_elsewhere
+when
+  Head(plan: p, domain: "logistics", task: t, name: "air-deliver-obj", args: xs)
+  not Holds(plan: p, pred: "airplane-at", n: 2, a1: == xs[1], deleted: none)
+  Holds(plan: p, pred: "airplane-at", n: 2, a0: ap, a1: any, seq: q, deleted: none)
+then
+  assert Option(plan: p, task: t, group: "{t}/air-deliver-obj/2", brank: [1.0, 2.0, fl(q)],
+                subs: [("task", "!fly-airplane", [ap, any, xs[1]], [], [0], true, true),
+                       ("task", "!load-airplane", [xs[0], ap, xs[1]], [], [1], false, false),
+                       ("task", "fly-airplane", [ap, xs[2]], [], [2], false, false),
+                       ("task", "!unload-airplane", [xs[0], ap, xs[2]], [], [3], false, false)])
+end
+
+## (:method (fly-airplane ?airplane ?airport-to)
+##    airplane-already-there  ((airplane-at ?airplane ?airport-to))
+##      ((:task :immediate !add-protection (airplane-at ?airplane ?airport-to)))
+##    fly-airplane-in  ((airplane-at ?airplane ?airport-from))
+##      ((:task :immediate !fly-airplane ?airplane ?airport-from ?airport-to)))
+rule lg_fly_there
+when
+  Head(plan: p, domain: "logistics", task: t, name: "fly-airplane", args: xs)
+  Holds(plan: p, pred: "airplane-at", n: 2, a0: == xs[0], a1: == xs[1], seq: q, deleted: none)
+then
+  assert Option(plan: p, task: t, group: "{t}/fly-airplane/1", brank: [1.0, 1.0, fl(q)],
+                subs: [("task", "!add-protection", ["(airplane-at {xs[0]} {xs[1]})"], [], [0], true, true)])
+end
+
+rule lg_fly_in
+when
+  Head(plan: p, domain: "logistics", task: t, name: "fly-airplane", args: xs)
+  not Holds(plan: p, pred: "airplane-at", n: 2, a0: == xs[0], a1: == xs[1], deleted: none)
+  Holds(plan: p, pred: "airplane-at", n: 2, a0: == xs[0], a1: af, seq: q, deleted: none)
+then
+  assert Option(plan: p, task: t, group: "{t}/fly-airplane/2", brank: [1.0, 2.0, fl(q)],
+                subs: [("task", "!fly-airplane", [xs[0], af, xs[1]], [], [0], true, true)])
+end

@@ -1,0 +1,124 @@
+## An executor. It takes any task from the space, does it, and reports the outcome.
+## Which steps fail is configuration (`Flaky` facts), so a run is reproducible.
+##
+## Protocol (tuples in the space):
+##   ("task",   goal, seq, epoch, script, action, object)
+##   ("result", goal, seq, epoch, ok, worker)               ok is 1 or 0
+module worker
+
+template Me: state, input { name: str }
+
+## This worker fails the given action of the given script.
+template Flaky: state, input { script: str; action: str }
+
+template Op: state, output {
+  tag:      str
+  op:       str
+  fields:   list[tuple[str, str]] = []
+  args:     list[list[tuple[str, str]]] = []
+  target:   str = ""
+  lease:    int = 0
+  existing: bool = true
+}
+
+template Reply: state, input {
+  tag:    str
+  status: str
+  fields: list[tuple[str, str]] = []
+}
+
+## One step this worker carried out; the host reads these to check the run.
+template Executed: state, output {
+  worker: str
+  goal:   str
+  seq:    int
+  epoch:  int
+  script: str
+  action: str
+  ok:     int
+}
+
+template Failed: state, output { tag: str; status: str }
+
+## The one outstanding `in` for a task; `n` numbers it so each request has its own tag.
+template Taking: state, output { n: int }
+
+fn int_f(n: int) -> tuple[str, str] = ("int", str(n))
+fn str_f(s: str) -> tuple[str, str] = ("str", s)
+fn any_int() -> tuple[str, str] = ("?int", "")
+fn any_str() -> tuple[str, str] = ("?str", "")
+fn int_at(f: list[tuple[str, str]], i: int) -> int = int(f[i].1)
+fn str_at(f: list[tuple[str, str]], i: int) -> str = f[i].1
+fn take_tag(n: int) -> str = "take-{n}"
+
+rule start
+  salience procedure
+when
+  not Taking()
+then
+  assert Op(tag: take_tag(1), op: "in",
+            fields: [str_f("task"), any_str(), any_int(), any_int(), any_str(), any_str(), any_str()]) keep
+  assert Taking(n: 1) keep
+end
+
+rule do_step
+  salience procedure
+when
+  r = Reply(tag: t, status: "ok", fields: f)
+  tk = Taking(n: n)
+  check t == take_tag(n)
+  Me(name: w)
+  let sc = str_at(f, 4)
+  let a = str_at(f, 5)
+  not Flaky(script: sc, action: a)
+then
+  assert Op(tag: "put-{n}", op: "out",
+            fields: [str_f("result"), str_f(str_at(f, 1)), int_f(int_at(f, 2)), int_f(int_at(f, 3)),
+                     int_f(1), str_f(w)]) keep
+  assert Executed(worker: w, goal: str_at(f, 1), seq: int_at(f, 2), epoch: int_at(f, 3),
+                  script: sc, action: a, ok: 1) keep
+  retract r
+  modify tk(n: n + 1)
+  assert Op(tag: take_tag(n + 1), op: "in",
+            fields: [str_f("task"), any_str(), any_int(), any_int(), any_str(), any_str(), any_str()]) keep
+end
+
+rule step_fails
+  salience procedure
+when
+  r = Reply(tag: t, status: "ok", fields: f)
+  tk = Taking(n: n)
+  check t == take_tag(n)
+  Me(name: w)
+  let sc = str_at(f, 4)
+  let a = str_at(f, 5)
+  Flaky(script: sc, action: a)
+then
+  assert Op(tag: "put-{n}", op: "out",
+            fields: [str_f("result"), str_f(str_at(f, 1)), int_f(int_at(f, 2)), int_f(int_at(f, 3)),
+                     int_f(0), str_f(w)]) keep
+  assert Executed(worker: w, goal: str_at(f, 1), seq: int_at(f, 2), epoch: int_at(f, 3),
+                  script: sc, action: a, ok: 0) keep
+  retract r
+  modify tk(n: n + 1)
+  assert Op(tag: take_tag(n + 1), op: "in",
+            fields: [str_f("task"), any_str(), any_int(), any_int(), any_str(), any_str(), any_str()]) keep
+end
+
+## The reply to our `out` of a result.
+rule ack
+  salience guard
+when
+  r = Reply(status: "ok", fields: [])
+then
+  retract r
+end
+
+rule failure
+  salience guard
+when
+  r = Reply(tag: t, status: s & != "ok")
+then
+  retract r
+  assert Failed(tag: t, status: s) keep
+end

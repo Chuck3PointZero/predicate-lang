@@ -1,0 +1,79 @@
+test "the classic: fetch the ladder, climb it, take the bananas" {
+  given {
+    Monkey(location: "door", on: "floor", holding: "")
+    Thing(name: "bananas", location: "center", on: "ceiling")
+    Thing(name: "ladder", location: "window", on: "floor")
+    Goal(action: "holds", object: "bananas")
+  }
+  run
+  expect quiescent
+  expect Done(steps: 6)
+  expect Step(n: 1, text: "walk to the window")
+  expect Step(n: 2, text: "grab the ladder")
+  expect Step(n: 3, text: "walk to the center")
+  expect Step(n: 4, text: "put the ladder down")
+  expect Step(n: 5, text: "climb onto the ladder")
+  expect Step(n: 6, text: "grab the bananas")
+  expect no Goal()
+}
+
+test "the ladder is locked in a chest; the key is by the couch" {
+  given {
+    Monkey(location: "door", on: "floor", holding: "")
+    Thing(name: "bananas", location: "center", on: "ceiling")
+    Thing(name: "ladder", location: "corner", on: "floor", inside: "red_chest")
+    Thing(name: "red_key", location: "couch", on: "floor")
+    Chest(name: "red_chest", location: "corner", open: false, key: "red_key")
+    Goal(action: "holds", object: "bananas")
+  }
+  run
+  expect quiescent
+  expect Step(n: 1, text: "walk to the couch")
+  expect Step(n: 2, text: "grab the red_key")
+  expect Step(n: 3, text: "walk to the corner")
+  expect Step(n: 4, text: "open the red_chest with the red_key")
+  expect Step(n: 5, text: "drop the red_key")
+  expect Step(n: 6, text: "grab the ladder")
+  expect Done(steps: 10)
+  expect Thing(name: "red_key", location: "corner", on: "floor")
+}
+
+test "a monkey on the couch jumps down before walking" {
+  given {
+    Monkey(location: "couch", on: "couch", holding: "")
+    Thing(name: "bananas", location: "center", on: "ceiling")
+    Thing(name: "ladder", location: "center", on: "floor")
+    Goal(action: "holds", object: "bananas")
+  }
+  run
+  expect Step(n: 1, text: "jump down")
+  expect Step(n: 2, text: "walk to the center")
+  expect Step(n: 3, text: "climb onto the ladder")
+  expect Done(steps: 4)
+}
+
+test "a key locked inside its own chest makes the plan stuck" {
+  given {
+    Monkey(location: "door", on: "floor", holding: "")
+    Thing(name: "bananas", location: "center", on: "ceiling")
+    Thing(name: "ladder", location: "corner", on: "floor", inside: "red_chest")
+    Thing(name: "red_key", location: "corner", on: "floor", inside: "red_chest")
+    Chest(name: "red_chest", location: "corner", open: false, key: "red_key")
+    Goal(action: "holds", object: "bananas")
+  }
+  run
+  expect Stuck()
+  expect no Done()
+  expect fired plan.stuck
+}
+
+test "nothing to do when the bananas are already in hand" {
+  given {
+    Monkey(location: "center", on: "floor", holding: "bananas")
+    Thing(name: "bananas", location: "center", on: "held")
+    Goal(action: "holds", object: "bananas")
+  }
+  run
+  expect Done(steps: 0)
+  expect no Step()
+}

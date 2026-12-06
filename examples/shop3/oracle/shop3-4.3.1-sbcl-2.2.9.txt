@@ -1,0 +1,67 @@
+
+
+SHOP3 version 4.3.1
+Copyright (C) 2004-2026 SIFT, LLC.
+
+Original SHOP2 code Copyright (C) 2002  University of Maryland.
+
+This software is distributed on an "AS IS" basis, WITHOUT WARRANTY OF ANY
+KIND, either express or implied.  This software is distributed under an
+MPL/GPL/LGPL triple license.  For details, see the software source file.
+SHOP3 4.3.1 on SBCL 2.2.9.debian
+
+### toy/basic-example
+(QUOTE PROBLEM1) (:WHICH :FIRST)
+  Totals: Plans Mincost Maxcost Expansions Inferences  CPU time  Real time
+             1     2.0     2.0          4          2     0.013      0.012
+
+### tests/sort-by-tests.lisp domains, tests/plan-num-limit-tests.lisp problem
+P-LOW (:WHICH :FIRST)
+  => (((!CHOOSE-ALT A) 1.0))
+P-LOW (:WHICH :FIRST :PLAN-NUM-LIMIT 2)
+  => (((!CHOOSE-ALT A) 1.0) ((!CHOOSE-ALT B) 1.0))
+P-LOW (:WHICH :FIRST :PLAN-NUM-LIMIT 5)
+  => (((!CHOOSE-ALT A) 1.0) ((!CHOOSE-ALT B) 1.0) ((!CHOOSE-ALT C) 1.0))
+P-LOW (:WHICH :ALL)
+  => (((!CHOOSE-ALT A) 1.0) ((!CHOOSE-ALT B) 1.0) ((!CHOOSE-ALT C) 1.0))
+P-HIGH (:WHICH :FIRST)
+  => (((!CHOOSE-ALT C) 1.0))
+P-HIGH (:WHICH :FIRST :PLAN-NUM-LIMIT 2)
+  => (((!CHOOSE-ALT C) 1.0) ((!CHOOSE-ALT B) 1.0))
+P-HIGH (:WHICH :FIRST :PLAN-NUM-LIMIT 5)
+  => (((!CHOOSE-ALT C) 1.0) ((!CHOOSE-ALT B) 1.0) ((!CHOOSE-ALT A) 1.0))
+P-HIGH (:WHICH :ALL)
+  => (((!CHOOSE-ALT C) 1.0) ((!CHOOSE-ALT B) 1.0) ((!CHOOSE-ALT A) 1.0))
+
+### examples/axiom-else-bug.lisp
+IS-DOMAIN-OK NIL
+  => (((!OPERATOR) 1.0))
+TESTING-LABELED-AXIOMS NIL
+  => (((!OPERATOR) 1.0))
+TESTING-CHECK-CONSTRAINT NIL
+  => ERROR TYPE-ERROR: The value :UNBOUND is not of type REAL when binding SB-KERNEL::N1
+THIS-SHOULD-WORK-IF-PATCH-IS-OK NIL
+  => ERROR TYPE-ERROR: The value BAD-AXIOM is not of type LIST
+
+### tests/misc.lisp test-backtrack
+BAR22 NIL
+  => (NIL)
+EMPTY NIL
+  => NIL
+
+### toy/ordering-example.lisp, toy/unbound-example.lisp
+P (:WHICH :ALL)
+  Totals: Plans Mincost Maxcost Expansions Inferences  CPU time  Real time
+             3     4.0     4.0         15          5     0.000      0.000
+P1 (:WHICH :ALL)
+  => (((!A1 SMURF) 1.0 (!B1 SMURF) 1.0 (!A2 SMURF) 1.0 (!B2 SMURF) 1.0) ((!A1 SMURF) 1.0 (!B1 SMURF) 1.0 (!B2 SMURF) 1.0 (!A2 SMURF) 1.0) ((!A2 SMURF) 1.0 (!A1 SMURF) 1.0 (!B1 SMURF) 1.0 (!B2 SMURF) 1.0))
+P (:WHICH :ALL)
+  Totals: Plans Mincost Maxcost Expansions Inferences  CPU time  Real time
+             3     4.0     4.0         19          5     0.000      0.000
+P2 (:WHICH :ALL)
+  => (((!A1 SMURF) 1.0 (!B1 SMURF) 1.0 (!A2 SMURF) 1.0 (!B2 SMURF) 1.0) ((!A1 SMURF) 1.0 (!B1 SMURF) 1.0 (!B2 SMURF) 1.0 (!A2 SMURF) 1.0) ((!A2 SMURF) 1.0 (!A1 SMURF) 1.0 (!B1 SMURF) 1.0 (!B2 SMURF) 1.0))
+P (:WHICH :ALL)
+  Totals: Plans Mincost Maxcost Expansions Inferences  CPU time  Real time
+             9     4.0     4.0         31          5     0.000      0.000
+P3 (:WHICH :ALL)
+  => (((!A1 SMURF) 1.0 (!B1 SMURF) 1.0 (!A2 SMURF) 1.0 (!B2 SMURF) 1.0) ((!A1 SMURF) 1.0 (!B1 SMURF) 1.0 (!B2 SMURF) 1.0 (!A2 SMURF) 1.0) ((!A2 SMURF) 1.0 (!A1 SMURF) 1.0 (!B1 SMURF) 1.0 (!B2 SMURF) 1.0) ((!B1 SMURF) 1.0 (!A1 SMURF) 1.0 (!A2 SMURF) 1.0 (!B2 SMURF) 1.0) ((!B1 SMURF) 1.0 (!A1 SMURF) 1.0 (!B2 SMURF) 1.0 (!A2 SMURF) 1.0) ((!B1 SMURF) 1.0 (!A2 SMURF) 1.0 (!A1 SMURF) 1.0 (!B2 SMURF) 1.0) ((!B1 SMURF) 1.0 (!A2 SMURF) 1.0 (!B2 SMURF) 1.0 (!A1 SMURF) 1.0) ((!B1 SMURF) 1.0 (!B2 SMURF) 1.0 (!A1 SMURF) 1.0 (!A2 SMURF) 1.0) ((!B1 SMURF) 1.0 (!B2 SMURF) 1.0 (!A2 SMURF) 1.0 (!A1 SMURF) 1.0))

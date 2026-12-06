@@ -1,0 +1,198 @@
+# The shop: the instance, the schedule every agent sees, and the scheduling functions.
+#
+# n jobs, m machines; every job visits every machine once. Operation o = j * m + k is
+# the k-th operation of job j: mach[o] is its machine, dur[o] its duration. A schedule
+# is one sequence of operations per machine (seqs[machine], empty while unsequenced).
+#
+# The disjunctive graph: an arc from each operation to the next of its job, and from each
+# operation to the next on its machine's sequence. For every operation,
+#   head r(o) = the longest path into o: its earliest start;
+#   tail q(o) = the longest path out of o's end: the work that must still follow it.
+# The makespan of a (partial) schedule is max r(o) + dur(o) + q(o). An operation is
+# critical when that sum equals the makespan.
+module shop
+use vocab.*
+
+template Shop: state { n: int; m: int; mach: list[int]; dur: list[int]; loaded: int }
+template Loaded: state {}
+
+## The committed sequences, kept in step with the ("seq", machine, version, order) tuples.
+## vers[machine] is the version applied (-1 while unsequenced); version is the latest.
+template Schedule: state { seqs: list[list[int]]; vers: list[int]; version: int }
+
+# ---- reading the instance and the committed sequences --------------------------------
+#   ("jobshop", n, m)                 the size
+#   ("job", j, "m0 d0 m1 d1 …")       job j: its machines and durations, in order
+#   ("seq", machine, version, "o o …") a committed sequence (the latest version wins)
+
+fn ints(s: str) -> list[int] = [int(x) for x in split(s, " ") if x != ""]
+fn show(xs: list[int]) -> str = join(xs, " ")
+
+rule load_size
+  salience sense
+when
+  e = Event(fields: f)
+  check head(f) == "jobshop"
+then
+  retract e
+  assert Shop(n: int_at(f, 1), m: int_at(f, 2), mach: [-1 for o in range(int_at(f, 1) * int_at(f, 2))],
+              dur: [0 for o in range(int_at(f, 1) * int_at(f, 2))], loaded: 0) keep
+  assert Schedule(seqs: [[] for k in range(int_at(f, 2))], vers: [-1 for k in range(int_at(f, 2))],
+                  version: 0) keep
+end
+
+rule load_job
+  salience sense
+when
+  e = Event(fields: f)
+  check head(f) == "job"
+  s = Shop(n: n, m: m, mach: mc, dur: d, loaded: k)
+  let j = int_at(f, 1)
+  let pairs = ints(f[2].1)
+then
+  retract e
+  modify s(mach: [if o / m == j then pairs[2 * (o % m)] else mc[o] for o in range(n * m)],
+           dur: [if o / m == j then pairs[2 * (o % m) + 1] else d[o] for o in range(n * m)],
+           loaded: k + 1)
+end
+
+rule loaded
+  salience sense
+when
+  Shop(n: n, loaded: n)
+  not Loaded()
+then
+  assert Loaded() keep
+end
+
+rule apply_seq
+  salience sense
+when
+  e = Event(fields: f)
+  check head(f) == "seq"
+  s = Schedule(seqs: ss, vers: vs, version: v)
+  let mc = int_at(f, 1)
+  let ver = int_at(f, 2)
+then
+  retract e
+  if ver > vs[mc] {
+    modify s(seqs: [if k == mc then ints(f[3].1) else ss[k] for k in range(len(ss))],
+             vers: [if k == mc then ver else vs[k] for k in range(len(vs))],
+             version: max(v, ver))
+  }
+end
+
+# ---- the disjunctive graph ------------------------------------------------------------
+
+fn ops_of(mach: list[int], machine: int) -> list[int] = [o for o in range(len(mach)) if mach[o] == machine]
+
+fn prev_in(s: list[int], o: int) -> int =
+  let hits = [s[i - 1] for i in range(1, len(s)) if s[i] == o] in if len(hits) > 0 then hits[0] else -1
+
+fn next_in(s: list[int], o: int) -> int =
+  let hits = [s[i + 1] for i in range(len(s) - 1) if s[i] == o] in if len(hits) > 0 then hits[0] else -1
+
+## Machine predecessor / successor of every operation under `seqs` (-1: none).
+fn mpred(mach: list[int], seqs: list[list[int]]) -> list[int] = [prev_in(seqs[mach[o]], o) for o in range(len(mach))]
+fn msucc(mach: list[int], seqs: list[list[int]]) -> list[int] = [next_in(seqs[mach[o]], o) for o in range(len(mach))]
+
+## One relaxation pass of the longest paths into each operation.
+fn head_pass(m: int, dur: list[int], mp: list[int], r: list[int]) -> list[int] =
+  [max(if o % m > 0 then r[o - 1] + dur[o - 1] else 0, if mp[o] >= 0 then r[mp[o]] + dur[mp[o]] else 0)
+   for o in range(len(dur))]
+
+fn tail_pass(m: int, dur: list[int], ms: list[int], q: list[int]) -> list[int] =
+  [max(if o % m < m - 1 then q[o + 1] + dur[o + 1] else 0, if ms[o] >= 0 then q[ms[o]] + dur[ms[o]] else 0)
+   for o in range(len(dur))]
+
+## Heads and tails: passes until nothing changes, at most as many as there are operations
+## (enough for any acyclic graph). Once a pass changes nothing, the rest of the fold only
+## carries the result along.
+fn heads(m: int, dur: list[int], mp: list[int]) -> list[int] =
+  fold(range(len(dur)), ([0 for o in dur], false), ((r, done), i) =>
+    if done then (r, true) else (let r2 = head_pass(m, dur, mp, r) in (r2, r2 == r))).0
+
+fn tails(m: int, dur: list[int], ms: list[int]) -> list[int] =
+  fold(range(len(dur)), ([0 for o in dur], false), ((q, done), i) =>
+    if done then (q, true) else (let q2 = tail_pass(m, dur, ms, q) in (q2, q2 == q))).0
+
+## A cycle (sequences contradicting the job orders) keeps heads growing after that.
+fn acyclic(m: int, dur: list[int], mp: list[int], r: list[int]) -> bool = head_pass(m, dur, mp, r) == r
+
+fn span(dur: list[int], r: list[int], q: list[int]) -> int = max([r[o] + dur[o] + q[o] for o in range(len(dur))])
+
+## The makespan of `seqs`, or -1 if they form a cycle.
+fn makespan(m: int, mach: list[int], dur: list[int], seqs: list[list[int]]) -> int =
+  let mp = mpred(mach, seqs), r = heads(m, dur, mp)
+  in if acyclic(m, dur, mp, r) then max([r[o] + dur[o] for o in range(len(dur))]) else -1
+
+# ---- one machine at a time ------------------------------------------------------------
+
+## Schrage's rule for one machine with heads (release times) and tails: whenever the
+## machine is free, run the released operation with the longest tail. Returns the
+## one-machine makespan and the sequence.
+fn schrage(ops: list[int], r: list[int], q: list[int], dur: list[int]) -> tuple[int, list[int]] =
+  let (t, rem, seq, c) = fold(range(len(ops)), (0, ops, [], 0), ((t, rem, seq, c), i) =>
+        let t2 = max(t, min([r[o] for o in rem])),
+            avail = [o for o in rem if r[o] <= t2],
+            pick = fold(avail, avail[0], (b, o) => if q[o] > q[b] or (q[o] == q[b] and o < b) then o else b)
+        in (t2 + dur[pick], [o for o in rem if o != pick], seq + [pick], max(c, t2 + dur[pick] + q[pick])))
+  in (c, seq)
+
+## The preemptive one-machine bound: no sequence of these operations can finish its last
+## tail before r(a) + work + q(b), for any non-empty subset {o : r(o) >= r(a), q(o) >= q(b)}
+## (its operations all start after r(a), fill `work`, and leave tails of at least q(b)).
+fn subset_bound(ops: list[int], r: list[int], q: list[int], dur: list[int], a: int, b: int) -> int =
+  let work = sum([dur[o] for o in ops if r[o] >= r[a] and q[o] >= q[b]])
+  in if work > 0 then r[a] + work + q[b] else 0
+
+fn machine_bound(ops: list[int], r: list[int], q: list[int], dur: list[int]) -> int =
+  max([max([subset_bound(ops, r, q, dur, a, b) for b in ops]) for a in ops])
+
+## The schedule with one machine's sequence replaced.
+fn with_seq(seqs: list[list[int]], machine: int, s: list[int]) -> list[list[int]] =
+  [if k == machine then s else seqs[k] for k in range(len(seqs))]
+
+# ---- improving a complete schedule ----------------------------------------------------
+
+fn swap_at(s: list[int], i: int) -> list[int] =
+  [if k == i then s[i + 1] else if k == i + 1 then s[i] else s[k] for k in range(len(s))]
+
+## Positions i on this machine's sequence where s[i] and s[i+1] are both critical and
+## s[i+1] starts the moment s[i] ends: swapping such a pair is the only kind of adjacent
+## swap that can shorten the schedule (van Laarhoven, Aarts and Lenstra).
+fn critical_swaps(s: list[int], r: list[int], q: list[int], dur: list[int], c: int) -> list[int] =
+  [i for i in range(len(s) - 1)
+   if r[s[i]] + dur[s[i]] + q[s[i]] == c and r[s[i + 1]] + dur[s[i + 1]] + q[s[i + 1]] == c
+      and r[s[i + 1]] == r[s[i]] + dur[s[i]]]
+
+## The best improving swap on `machine`: (makespan, new sequence), or (-1, []) if none.
+fn best_swap(m: int, mach: list[int], dur: list[int], seqs: list[list[int]], machine: int) -> tuple[int, list[int]] =
+  let mp = mpred(mach, seqs), ms = msucc(mach, seqs),
+      r = heads(m, dur, mp), q = tails(m, dur, ms), c = span(dur, r, q),
+      s = seqs[machine],
+      tries = [(makespan(m, mach, dur, with_seq(seqs, machine, swap_at(s, i))), swap_at(s, i))
+               for i in critical_swaps(s, r, q, dur, c)],
+      good = [t for t in tries if t.0 >= 0 and t.0 < c]
+  in if len(good) == 0 then (-1, [])
+     else fold(good, good[0], (b, t) => if t.0 < b.0 then t else b)
+
+test pred schrage {
+  # one machine, three operations: releases 0/1/2, tails 5/9/0, durations 2/2/2
+  # op 0 runs 0-2 (tail 5: 7); ops 1 and 2 are both released at 2, op 1 has the longer
+  # tail and runs 2-4 (tail 9: 13); op 2 runs 4-6
+  schrage([0, 1, 2], [0, 1, 2], [5, 9, 0], [2, 2, 2]) == (13, [0, 1, 2])
+  schrage([0, 1, 2], [3, 0, 0], [0, 4, 1], [1, 2, 2]) == (6, [1, 2, 0])
+}
+
+test pred machine_bound {
+  machine_bound([0, 1], [0, 0], [0, 0], [3, 4]) == 7
+  machine_bound([0, 1], [0, 5], [10, 0], [3, 4]) == 13   # {0}: 0 + 3 + 10
+  machine_bound([0, 1], [0, 0], [0, 6], [3, 4]) == 10    # {1}: 0 + 4 + 6; {0, 1}: 0 + 7 + 0
+}
+
+test pred makespan {
+  # two jobs, two machines: job 0 = (m0:3, m1:2), job 1 = (m1:4, m0:1)
+  makespan(2, [0, 1, 1, 0], [3, 2, 4, 1], [[0, 3], [2, 1]]) == 6
+  makespan(2, [0, 1, 1, 0], [3, 2, 4, 1], [[3, 0], [1, 2]]) == -1
+}

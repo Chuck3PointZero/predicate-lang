@@ -1,0 +1,6 @@
+[project]
+name = "script_planner"
+
+[engine]
+focus = ["plan"]
+budget = 5000

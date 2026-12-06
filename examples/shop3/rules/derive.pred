@@ -1,0 +1,204 @@
+## Derived state: the task network (what is released, what is done, what is ready), the heads, and
+## the moves. The domains add their axioms, method branches and operators here (as `Option`s).
+## Everything here is logically supported, so truth maintenance keeps it in step with the stamped
+## facts, and auto_focus lets it settle before the procedure acts.
+module derive (strategy: breadth, auto_focus: true)
+use vocab.*
+
+# ---- groups and release ---------------------------------------------------------------------
+
+rule grp_reduced
+when
+  Reduced(plan: p, node: g, at: a, kind: k)
+then
+  assert Grp(plan: p, node: g, kind: k, base: a)
+end
+
+## An inner group is released together with the node it stands for.
+rule grp_inner
+when
+  Task(plan: p, id: g, kind: k & != "task")
+  Open(plan: p, node: g, at: a)
+then
+  assert Grp(plan: p, node: g, kind: k, base: a)
+end
+
+rule open_unordered
+when
+  Grp(plan: p, node: g, kind: "unordered", base: a)
+  Task(plan: p, id: c, parent: g)
+then
+  assert Open(plan: p, node: c, at: a)
+end
+
+rule open_first
+when
+  Grp(plan: p, node: g, kind: "ordered", base: a)
+  Task(plan: p, id: c, parent: g, idx: 0)
+then
+  assert Open(plan: p, node: c, at: a)
+end
+
+rule open_next
+when
+  Grp(plan: p, node: g, kind: "ordered")
+  Task(plan: p, id: c, parent: g, idx: i & > 0)
+  Task(plan: p, id: prev, parent: g, idx: == i - 1)
+  Fin(plan: p, node: prev, at: s)
+then
+  assert Open(plan: p, node: c, at: s)
+end
+
+# ---- completion ---------------------------------------------------------------------------------
+
+rule fin_leaf
+when
+  Applied(plan: p, node: t, at: s)
+then
+  assert Fin(plan: p, node: t, at: s)
+end
+
+## A group is finished when its last child is: every child is finished, and this one finished last.
+rule fin_group
+when
+  Grp(plan: p, node: g)
+  Task(plan: p, id: c, parent: g)
+  Fin(plan: p, node: c, at: s)
+  not {
+    Task(plan: p, id: c2, parent: g)
+    not Fin(plan: p, node: c2)
+  }
+  not {
+    Task(plan: p, id: c3, parent: g)
+    Fin(plan: p, node: c3, at: > s)
+  }
+then
+  assert Fin(plan: p, node: g, at: s)
+end
+
+# ---- the list of top tasks and the heads -------------------------------------------------------------
+
+rule head_immediate
+when
+  Plan(plan: p, domain: d, status: "searching")
+  Agenda(plan: p, step: s)
+  Ent(plan: p, node: t, name: n, args: xs, nums: ns, imm: true, rank0: r, gone: none)
+  not {
+    Ent(plan: p, imm: true, rank0: r2, gone: none)
+    check r2 < r
+  }
+  Task(plan: p, id: t, depth: dp)
+then
+  assert Head(plan: p, domain: d, task: t, name: n, args: xs, nums: ns, depth: dp, step: s, rank0: r)
+end
+
+rule head_plain
+when
+  Plan(plan: p, domain: d, status: "searching")
+  Agenda(plan: p, step: s)
+  Ent(plan: p, node: t, name: n, args: xs, nums: ns, imm: false, rank0: r, gone: none)
+  not Ent(plan: p, imm: true, gone: none)
+  Task(plan: p, id: t, depth: dp)
+then
+  assert Head(plan: p, domain: d, task: t, name: n, args: xs, nums: ns, depth: dp, step: s, rank0: r)
+end
+
+# ---- finding a task by its text ----------------------------------------------------------------------------------
+
+rule host_real
+when
+  Ent(plan: p, node: t, name: n, args: a, nums: u, imm: m, gone: none)
+  Task(plan: p, id: x, kind: "task", name: n, args: a, nums: u, imm: m, key: kx, depth: dx)
+  not Reduced(plan: p, node: x)
+  not Applied(plan: p, node: x)
+  not {
+    Task(plan: p, id: y, kind: "task", name: n, args: a, nums: u, imm: m, key: ky)
+    check ky < kx
+    not Reduced(plan: p, node: y)
+    not Applied(plan: p, node: y)
+  }
+then
+  assert Host(plan: p, task: t, node: x, depth: dx, key: kx, real: true)
+end
+
+rule host_phantom
+when
+  Ent(plan: p, node: t, name: n, args: a, nums: u, imm: m, gone: none)
+  Task(plan: p, id: t, depth: dt, key: kt)
+  not {
+    Task(plan: p, id: y, kind: "task", name: n, args: a, nums: u, imm: m)
+    not Reduced(plan: p, node: y)
+    not Applied(plan: p, node: y)
+  }
+then
+  assert Host(plan: p, task: t, node: "{t}#", depth: dt, key: kt, real: false)
+end
+
+# ---- from options to moves ------------------------------------------------------------------------------
+
+rule chosen_all
+when
+  Option(plan: p, task: t, group: g, first: false, brank: b)
+then
+  assert Chosen(plan: p, task: t, group: g, brank: b)
+end
+
+## :first, and operator preconditions, take only the best binding.
+rule chosen_first
+when
+  Option(plan: p, task: t, group: g, first: true, brank: b)
+  not {
+    Option(plan: p, task: t, group: g, first: true, brank: b2)
+    check b2 < b
+  }
+then
+  assert Chosen(plan: p, task: t, group: g, brank: b)
+end
+
+rule move_op
+when
+  Head(plan: p, task: t, rank0: r0)
+  Option(plan: p, task: t, group: g, brank: b, kind: "op", oname: n, oargs: oa, onums: on,
+         dels: ds, adds: as, cost: c, pdel: pd, padd: pa)
+  Chosen(plan: p, task: t, group: g, brank: == b)
+then
+  assert Applicable(plan: p, task: t, group: g, choice: "op", rank: r0 + b, kind: "op", subs: [],
+                    rootkind: "ordered", oname: n, oargs: oa, onums: on, dels: ds, adds: as,
+                    cost: c, pdel: pd, padd: pa)
+end
+
+rule move_method_immediate
+when
+  Head(plan: p, task: t, rank0: r0)
+  Option(plan: p, task: t, group: g, brank: b, kind: "method", subs: ss, rootkind: rk)
+  Chosen(plan: p, task: t, group: g, brank: == b)
+  check any_imm(ss)
+then
+  assert Applicable(plan: p, task: t, group: g, choice: "{rk}{ss}", rank: r0 + b + [0.0], kind: "method",
+                    subs: ss, rootkind: rk, oname: "", oargs: [], onums: [], dels: [], adds: [],
+                    cost: 0.0, pdel: [], padd: [])
+end
+
+## SHOP3 makes one alternative of the reduction per top task, with that task :immediate.
+rule move_method_alternatives
+when
+  Head(plan: p, task: t, rank0: r0)
+  Option(plan: p, task: t, group: g, brank: b, kind: "method", subs: ss, rootkind: rk)
+  Chosen(plan: p, task: t, group: g, brank: == b)
+  check not any_imm(ss)
+then
+  for j in range(n_tops(ss)) {
+    assert Applicable(plan: p, task: t, group: g, choice: "{rk}{mark_imm(ss, j)}", rank: r0 + b + [fl(j)],
+                      kind: "method", subs: mark_imm(ss, j), rootkind: rk, oname: "", oargs: [],
+                      onums: [], dels: [], adds: [], cost: 0.0, pdel: [], padd: [])
+  }
+end
+
+## SHOP3's internal no-op, which an empty task list becomes: cost 0, no precondition, no effect.
+rule inop
+when
+  Head(plan: p, task: t, name: "!!inop")
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [0.0], kind: "op",
+                oname: "!!inop", cost: 0.0)
+end

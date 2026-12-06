@@ -1,0 +1,80 @@
+# rules/procedure.pred
+module procedure (strategy: means_ends)
+use vocab.*
+
+extern python "ext.paths" {
+  pred p_is_test_file(path: path)
+}
+
+rule tf_start @id(R6) @src("AGENTS.md:14")
+when
+  TestFailed(test: t)
+  not Phase(proc: "test_failure", subject: t)
+then
+  assert Phase(proc: "test_failure", step: "isolate", subject: t) keep
+  assert Obligation(do: "rerun_alone", subject: t, because: "AGENTS.md:14") keep
+end
+
+rule tf_isolated_rerun_failed @id(R6) @src("AGENTS.md:14")
+when
+  ph = Phase(proc: "test_failure", step: "isolate", subject: t)
+  o  = Obligation(do: "rerun_alone", subject: t)
+  TestRun(selected: [t], failed: contains t)
+then
+  retract o
+  modify ph(step: "fix")
+end
+
+rule tf_isolated_rerun_passed @id(R6) @src("AGENTS.md:14")
+when
+  ph = Phase(proc: "test_failure", step: "isolate", subject: t)
+  o  = Obligation(do: "rerun_alone", subject: t)
+  TestRun(selected: [t], failed: [])
+then
+  retract o
+  retract ph
+  assert Advice(about: t, rule: "R6", why: "{t} passes alone: likely flaky or order-dependent") keep
+end
+
+rule tf_no_edit_while_isolating @id(R6a) @src("AGENTS.md:14")
+  salience guard
+when
+  Phase(proc: "test_failure", step: "isolate", subject: t)
+  e = ProposedEdit()
+then
+  assert Deny(event: e, rule: "R6a", why: "rerun {t} alone before editing anything")
+end
+
+rule tf_test_edit_needs_approval @id(R6b) @src("AGENTS.md:15-17")
+  salience guard
+when
+  ph = Phase(proc: "test_failure", step: "fix", subject: t)
+  e  = ProposedEdit(path: p)
+  check p_is_test_file(p)
+  not Approval(subject: t, role: "reviewer")
+then
+  assert Deny(event: e, rule: "R6b", why: "editing a test needs reviewer agreement (AGENTS.md:15-17)")
+  assert RequireReview(event: e, role: "reviewer", why: "agent wants to change {t}")
+end
+
+## ReviewRequest is keyed by (subject, role): ask only if nobody has asked yet.
+rule tf_request_review @id(R6b) @src("AGENTS.md:15-17")
+  salience guard
+when
+  Phase(proc: "test_failure", step: "fix", subject: t)
+  e = ProposedEdit(path: p)
+  check p_is_test_file(p)
+  not Approval(subject: t, role: "reviewer")
+  not ReviewRequest(subject: t, role: "reviewer")
+then
+  assert ReviewRequest(subject: t, by: e.agent, role: "reviewer", why: "test edit proposed for {t}") keep
+end
+
+rule tf_done @id(R6) @src("AGENTS.md:14-17")
+  salience cleanup
+when
+  ph = Phase(proc: "test_failure", step: "fix", subject: t)
+  TestRun(selected: contains t, failed: not contains t)
+then
+  retract ph
+end

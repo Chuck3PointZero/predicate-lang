@@ -1,0 +1,62 @@
+## A business trip to Berlin, three ways, with a nested choice for getting to the airport.
+##
+##   business_trip  by_car   drive, check in                          needs a car
+##                  by_rail  buy ticket, take the train, check in     needs money and a running railway
+##                  by_air   buy ticket, reach the airport, fly, get to the hotel, check in    needs money
+##   reach_airport  bus and train | taxi | walk and train
+module trip
+use vocab.*
+
+facts operators @id(T1) {
+  Operator(name: "drive_to_berlin",    cost: 220)
+  Operator(name: "buy_rail_ticket",    cost: 60)
+  Operator(name: "take_rail",          cost: 180)
+  Operator(name: "buy_air_ticket",     cost: 120)
+  Operator(name: "take_flight",        cost: 90)
+  Operator(name: "reach_hotel",        cost: 25)
+  Operator(name: "check_in_hotel",     cost: 5)
+  Operator(name: "bus_to_station",     cost: 8)
+  Operator(name: "walk_to_station",    cost: 12)
+  Operator(name: "train_to_airport",   cost: 20)
+  Operator(name: "taxi_to_airport",    cost: 35)
+}
+
+facts operator_requirements @id(T2) {
+  Requires(target: "buy_rail_ticket", cond: "has money")
+  Requires(target: "take_rail",       cond: "rail running")
+  Requires(target: "buy_air_ticket",  cond: "has money")
+  Requires(target: "bus_to_station",  cond: "buses running")
+  Requires(target: "taxi_to_airport", cond: "has money")
+}
+
+facts business_trip @id(T3) {
+  Method(id: "by_car", task: "business_trip", cost: 5, subs: 2)
+  Requires(target: "by_car", cond: "has car")
+  Sub(method: "by_car", seq: 1, task: "drive_to_berlin")
+  Sub(method: "by_car", seq: 2, task: "check_in_hotel")
+
+  Method(id: "by_rail", task: "business_trip", subs: 3)
+  Sub(method: "by_rail", seq: 1, task: "buy_rail_ticket")
+  Sub(method: "by_rail", seq: 2, task: "take_rail")
+  Sub(method: "by_rail", seq: 3, task: "check_in_hotel")
+
+  Method(id: "by_air", task: "business_trip", subs: 5)
+  Sub(method: "by_air", seq: 1, task: "buy_air_ticket")
+  Sub(method: "by_air", seq: 2, task: "reach_airport")
+  Sub(method: "by_air", seq: 3, task: "take_flight")
+  Sub(method: "by_air", seq: 4, task: "reach_hotel")
+  Sub(method: "by_air", seq: 5, task: "check_in_hotel")
+}
+
+facts reach_airport @id(T4) {
+  Method(id: "bus_and_train", task: "reach_airport", subs: 2)
+  Sub(method: "bus_and_train", seq: 1, task: "bus_to_station")
+  Sub(method: "bus_and_train", seq: 2, task: "train_to_airport")
+
+  Method(id: "taxi", task: "reach_airport", subs: 1)
+  Sub(method: "taxi", seq: 1, task: "taxi_to_airport")
+
+  Method(id: "walk_and_train", task: "reach_airport", subs: 2)
+  Sub(method: "walk_and_train", seq: 1, task: "walk_to_station")
+  Sub(method: "walk_and_train", seq: 2, task: "train_to_airport")
+}

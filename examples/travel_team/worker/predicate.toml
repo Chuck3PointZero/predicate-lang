@@ -1,0 +1,6 @@
+[project]
+name = "travel_team_worker"
+
+[engine]
+focus = ["worker"]
+budget = 20000

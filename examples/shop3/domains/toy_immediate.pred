@@ -1,0 +1,124 @@
+## SHOP3's :immediate examples (shop3/examples/toy/test-immediate.lisp, test-force-immediate.lisp).
+##
+## test-immediate:
+## (:method (t1) () (:task :immediate !!op1))   (:method (t2) () (:task :immediate !!op2))
+## (:operator (!!op1) ((op2-fluent)) () ())     (:operator (!!op2) () () ((op2-fluent)))
+## problem: no atoms, task (:unordered (t1) (t2)), and the same with (t2) first.
+##
+## test-force-immediate:
+## (:method (top-level) () (:unordered (:ordered (a) (b)) (:ordered (c) (d))))
+## (:method (a) () (:ordered (!a1) (!a2)))   (:method (c) () (:ordered (!c1) (!c2)))
+## (:method (b) () ((!b1)))                  (:method (d) () ((!d1)))
+## (:operator (!a1) () () ((a1)))            (:operator (!a2) ((a1) (c1)) () ())
+## (:operator (!c1) () () ((c1)))            (:operator (!c2) ((a1) (c1)) () ())
+## (:operator (!b1) () () ())                (:operator (!d1) () () ())
+module derive
+use vocab.*
+
+rule ti_t1
+when
+  Head(plan: p, domain: "test_immediate", task: t, name: "t1")
+then
+  assert Option(plan: p, task: t, group: "{t}/t1", brank: [1.0], subs: [("task", "!!op1", [], [], [0], true, true)])
+end
+
+rule ti_t2
+when
+  Head(plan: p, domain: "test_immediate", task: t, name: "t2")
+then
+  assert Option(plan: p, task: t, group: "{t}/t2", brank: [1.0], subs: [("task", "!!op2", [], [], [0], true, true)])
+end
+
+rule ti_op1
+when
+  Head(plan: p, domain: "test_immediate", task: t, name: "!!op1", args: xs, nums: ns)
+  Holds(plan: p, pred: "op2-fluent", n: 0, seq: q, deleted: none)
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [newest(q)], kind: "op", oname: "!!op1",
+                oargs: xs, onums: ns, cost: 1.0)
+end
+
+rule ti_op2
+when
+  Head(plan: p, domain: "test_immediate", task: t, name: "!!op2", args: xs, nums: ns)
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [0.0], kind: "op", oname: "!!op2",
+                oargs: xs, onums: ns, adds: [("op2-fluent", [], none)])
+end
+
+rule fi_top_level
+when
+  Head(plan: p, domain: "force_immediate", task: t, name: "top-level")
+then
+  assert Option(plan: p, task: t, group: "{t}/top-level", brank: [1.0], rootkind: "unordered",
+                subs: [("ordered", "", [], [], [0], false, false),
+                       ("task", "a", [], [], [0, 0], true, false),
+                       ("task", "b", [], [], [0, 1], false, false),
+                       ("ordered", "", [], [], [1], false, false),
+                       ("task", "c", [], [], [1, 0], true, false),
+                       ("task", "d", [], [], [1, 1], false, false)])
+end
+
+rule fi_a
+when
+  Head(plan: p, domain: "force_immediate", task: t, name: "a")
+then
+  assert Option(plan: p, task: t, group: "{t}/a", brank: [1.0], subs: seq_subs([("!a1", [], []), ("!a2", [], [])]))
+end
+
+rule fi_c
+when
+  Head(plan: p, domain: "force_immediate", task: t, name: "c")
+then
+  assert Option(plan: p, task: t, group: "{t}/c", brank: [1.0], subs: seq_subs([("!c1", [], []), ("!c2", [], [])]))
+end
+
+rule fi_b
+when
+  Head(plan: p, domain: "force_immediate", task: t, name: "b")
+then
+  assert Option(plan: p, task: t, group: "{t}/b", brank: [1.0], subs: seq_subs([("!b1", [], [])]))
+end
+
+rule fi_d
+when
+  Head(plan: p, domain: "force_immediate", task: t, name: "d")
+then
+  assert Option(plan: p, task: t, group: "{t}/d", brank: [1.0], subs: seq_subs([("!d1", [], [])]))
+end
+
+rule fi_a1
+when
+  Head(plan: p, domain: "force_immediate", task: t, name: "!a1", args: xs, nums: ns)
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [0.0], kind: "op", oname: "!a1",
+                oargs: xs, onums: ns, adds: [("a1", [], none)])
+end
+
+rule fi_c1
+when
+  Head(plan: p, domain: "force_immediate", task: t, name: "!c1", args: xs, nums: ns)
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [0.0], kind: "op", oname: "!c1",
+                oargs: xs, onums: ns, adds: [("c1", [], none)])
+end
+
+rule fi_needs_both
+when
+  Head(plan: p, domain: "force_immediate", task: t, name: n, args: xs, nums: ns)
+  check n == "!a2" or n == "!c2"
+  Holds(plan: p, pred: "a1", n: 0, seq: q1, deleted: none)
+  Holds(plan: p, pred: "c1", n: 0, seq: q2, deleted: none)
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [newest(q1), newest(q2)], kind: "op", oname: n,
+                oargs: xs, onums: ns)
+end
+
+rule fi_plain_ops
+when
+  Head(plan: p, domain: "force_immediate", task: t, name: n, args: xs, nums: ns)
+  check n == "!b1" or n == "!d1"
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [0.0], kind: "op", oname: n,
+                oargs: xs, onums: ns)
+end

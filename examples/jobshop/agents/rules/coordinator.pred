@@ -1,0 +1,356 @@
+# The coordinator: publishes the instance, paces the phases, and gives the answer. It
+# never sequences a machine itself; it only compares what the machines report.
+#
+#   load     publish ("jobshop", n, m) and every ("job", j, …); wait for the m ("lb", …)
+#   solve    ("solve", r, k): every unsequenced machine offers ("sub", r, mc, c, seq)
+#   pick     the bottleneck (largest one-machine makespan c) is told ("pick", r, mc, ver)
+#   commit   wait for its ("seq", mc, ver, …); then, with re-optimization on, ask every
+#            machine sequenced earlier, in the order they were committed, for
+#            ("reopt", ver + 1, mc2)
+#   descend  put ("token", ver) and ("best", ver, c); machines race for the token with
+#            improving critical swaps until every machine reports ("idle", v, …) for the
+#            latest v
+#   tabu     ("iter", it, v, best): every machine bids ("offer", it, mc, kind, c, until);
+#            the coordinator awards one move ("move", it, mc, v + 1), even a worsening one,
+#            and keeps the best schedule seen. It stops after `patience` iterations without
+#            improvement, or `max_iter` in all.
+#   done     Answer, and ("stop")
+# Any phase ends the search at once when the makespan reaches the lower bound.
+module coordinator (strategy: recency)
+use vocab.*
+use shop.*
+
+## reopt: re-optimize the machines sequenced earlier after each commit;
+## descend: the token race; tabu: the auction.
+template Problem: state, input {
+  n: int
+  m: int
+  reopt:    bool = true
+  descend:  bool = true
+  tabu:     bool = true
+  patience: int = 200
+  max_iter: int = 2000
+}
+template JobLine: state, input { j: int; ops: str }       ## "m0 d0 m1 d1 …"
+
+template Published: state { j: int }
+
+## The control state. phase: load | solve | subs | commit | descend | descended | ask |
+## moved | done.
+template Ctl: state {
+  phase:  str
+  round:  int = 0
+  ver:    int = 0                    ## the schedule version the phase waits for
+  k:      int = 0                    ## machines sequenced when the round started
+  offers: list[tuple[int, int]] = [] ## (machine, one-machine makespan) this round
+  order:  list[int] = []             ## the machines sequenced so far, in commit order
+  queue:  list[int] = []             ## machines still to re-optimize
+  lbs:    list[int] = []
+  best:   int = 0                    ## the best makespan so far (descend, tabu)
+  idle:   list[int] = []             ## machines with no move at version ver
+  it:     int = 0                    ## the tabu iteration
+  bids:   list[tuple[int, int, int, int]] = []   ## (machine, kind, makespan, until)
+  last:   int = 0                    ## the iteration that last improved the best
+  kept:   str = ""                   ## the best schedule of the tabu phase
+}
+
+template Answer: state, output { makespan: int; lb: int; version: int; rounds: int; iterations: int; schedule: str }
+
+fn lower_bound(lbs: list[int]) -> int = max(lbs)
+fn sequenced(vs: list[int]) -> int = count(1 for v in vs if v >= 0)
+fn show_all(seqs: list[list[int]]) -> str = join([show(s) for s in seqs], "|")
+fn read_all(s: str) -> list[list[int]] = [ints(x) for x in split(s, "|")]
+
+## The bottleneck: the largest offer, ties to the lowest machine.
+fn bottleneck(offers: list[tuple[int, int]]) -> int =
+  fold(offers, offers[0], (b, x) => if x.1 > b.1 or (x.1 == b.1 and x.0 < b.0) then x else b).0
+
+## The winning bid: the best allowed move (lowest makespan); if every move is tabu, the
+## one whose ban ends first; ties to the lowest machine. -1: no machine has a move.
+fn award(bids: list[tuple[int, int, int, int]]) -> int =
+  let ok = [b for b in bids if b.1 == 0], banned = [b for b in bids if b.1 == 1]
+  in if len(ok) > 0 then fold(ok, ok[0], (w, b) => if b.2 < w.2 or (b.2 == w.2 and b.0 < w.0) then b else w).0
+     else if len(banned) > 0 then fold(banned, banned[0], (w, b) => if b.3 < w.3 or (b.3 == w.3 and b.0 < w.0) then b else w).0
+     else -1
+
+rule coordinator_start
+  salience sense
+when
+  Role(name: "coordinator")
+  Problem(n: n, m: m)
+  not Started(role: "coordinator")
+then
+  assert Started(role: "coordinator") keep
+  assert Ctl(phase: "load") keep
+  assert Op(tag: "sub", op: "event", lease: FOREVER, fields: [s_f("jobshop"), any_i(), any_i()]) keep
+  assert Op(tag: "sub", op: "event", lease: FOREVER, fields: [s_f("job"), any_i(), any_s()]) keep
+  assert Op(tag: "sub", op: "event", lease: FOREVER, fields: [s_f("seq"), any_i(), any_i(), any_s()]) keep
+  assert Op(tag: "sub", op: "event", lease: FOREVER, fields: [s_f("lb"), any_i(), any_i()]) keep
+  assert Op(tag: "sub", op: "event", lease: FOREVER, fields: [s_f("sub"), any_i(), any_i(), any_i(), any_s()]) keep
+  assert Op(tag: "sub", op: "event", lease: FOREVER, fields: [s_f("best"), any_i(), any_i()]) keep
+  assert Op(tag: "sub", op: "event", lease: FOREVER, fields: [s_f("idle"), any_i(), any_i()]) keep
+  assert Op(tag: "sub", op: "event", lease: FOREVER,
+            fields: [s_f("offer"), any_i(), any_i(), any_i(), any_i(), any_i()]) keep
+  assert Op(tag: "out", op: "out", fields: [s_f("jobshop"), i_f(n), i_f(m)]) keep
+end
+
+rule publish_job
+  salience procedure
+when
+  Started(role: "coordinator")
+  JobLine(j: j, ops: s)
+  not Published(j: j)
+then
+  assert Published(j: j) keep
+  assert Op(tag: "out", op: "out", fields: [s_f("job"), i_f(j), s_f(s)]) keep
+end
+
+# ---- what the machines report ---------------------------------------------------------
+
+rule got_lb
+  salience sense
+when
+  e = Event(fields: f)
+  check head(f) == "lb"
+  c = Ctl(lbs: ls)
+then
+  retract e
+  modify c(lbs: ls + [int_at(f, 2)])
+end
+
+rule got_offer
+  salience sense
+when
+  e = Event(fields: f)
+  check head(f) == "sub"
+  c = Ctl(round: r, offers: os)
+then
+  retract e
+  if int_at(f, 1) == r {
+    modify c(offers: os + [(int_at(f, 2), int_at(f, 3))])
+  }
+end
+
+## A newer best restarts the count of idle machines.
+rule got_best
+  salience sense
+when
+  e = Event(fields: f)
+  check head(f) == "best"
+  c = Ctl(ver: v)
+then
+  retract e
+  if int_at(f, 1) > v {
+    modify c(ver: int_at(f, 1), best: int_at(f, 2), idle: [])
+  }
+end
+
+## An idle report for a version not yet seen waits until its best arrives.
+rule got_idle
+  salience sense
+when
+  e = Event(fields: f)
+  check head(f) == "idle"
+  c = Ctl(ver: v, idle: is)
+  check int_at(f, 1) <= v
+then
+  retract e
+  if int_at(f, 1) == v and not (int_at(f, 2) in is) {
+    modify c(idle: is + [int_at(f, 2)])
+  }
+end
+
+rule got_bid
+  salience sense
+when
+  e = Event(fields: f)
+  check head(f) == "offer"
+  c = Ctl(it: it, bids: bs)
+then
+  retract e
+  if int_at(f, 1) == it {
+    modify c(bids: bs + [(int_at(f, 2), int_at(f, 3), int_at(f, 4), int_at(f, 5))])
+  }
+end
+
+# ---- construction: the Shifting Bottleneck --------------------------------------------
+
+rule bounded
+when
+  c = Ctl(phase: "load", lbs: ls)
+  Loaded()
+  Shop(m: m)
+  check len(ls) == m
+then
+  modify c(phase: "solve", round: 1)
+  assert Trace(event: "lb", detail: str(lower_bound(ls))) keep
+end
+
+## Start a round once the schedule has caught up with the last commit.
+rule start_round
+when
+  c = Ctl(phase: "solve", round: r, ver: v)
+  Schedule(vers: vs, version: v)
+then
+  modify c(phase: "subs", k: sequenced(vs), offers: [])
+  assert Op(tag: "out", op: "out", fields: [s_f("solve"), i_f(r), i_f(sequenced(vs))]) keep
+end
+
+rule pick
+when
+  c = Ctl(phase: "subs", round: r, ver: v, k: k, offers: os, order: od)
+  Shop(m: m)
+  check len(os) == m - k
+then
+  modify c(phase: "commit", ver: v + 1, order: od + [bottleneck(os)], queue: od)
+  assert Op(tag: "out", op: "out", fields: [s_f("pick"), i_f(r), i_f(bottleneck(os)), i_f(v + 1)]) keep
+  assert Trace(event: "bottleneck", detail: str(bottleneck(os))) keep
+end
+
+rule reoptimize
+when
+  c = Ctl(phase: "commit", ver: v, queue: q)
+  check len(q) > 0
+  Problem(reopt: true)
+  Schedule(version: v)
+then
+  modify c(ver: v + 1, queue: [x for x in q if x != q[0]])
+  assert Op(tag: "out", op: "out", fields: [s_f("reopt"), i_f(v + 1), i_f(q[0])]) keep
+end
+
+rule next_round
+when
+  c = Ctl(phase: "commit", round: r, ver: v, queue: q)
+  Problem(reopt: ro)
+  Schedule(vers: vs, version: v)
+  check len(q) == 0 or not ro
+  check sequenced(vs) < len(vs)
+then
+  modify c(phase: "solve", round: r + 1, queue: [])
+end
+
+## Every machine is sequenced: improve, unless the schedule is already optimal.
+rule sequenced_all
+when
+  c = Ctl(phase: "commit", ver: v, queue: q, lbs: ls)
+  Problem(reopt: ro, descend: dc)
+  Schedule(seqs: ss, vers: vs, version: v)
+  check len(q) == 0 or not ro
+  check sequenced(vs) == len(vs)
+  Shop(m: m, mach: mach, dur: d)
+  let cmax = makespan(m, mach, d, ss)
+then
+  assert Trace(event: "constructed", detail: str(cmax)) keep
+  if dc and cmax > lower_bound(ls) {
+    modify c(phase: "descend", best: cmax, idle: [])
+    assert Op(tag: "out", op: "out", fields: [s_f("token"), i_f(v)]) keep
+    assert Op(tag: "out", op: "out", fields: [s_f("best"), i_f(v), i_f(cmax)]) keep
+  } else {
+    modify c(phase: "descended", best: cmax)
+  }
+end
+
+# ---- improvement 1: the token race ----------------------------------------------------
+
+rule descent_done
+when
+  c = Ctl(phase: "descend", ver: v, best: b, idle: is, lbs: ls)
+  Shop(m: m)
+  Schedule(version: v)
+  check len(is) == m or b == lower_bound(ls)
+then
+  modify c(phase: "descended")
+  assert Trace(event: "descended", detail: str(b)) keep
+end
+
+# ---- improvement 2: the tabu auction --------------------------------------------------
+
+rule start_tabu
+when
+  c = Ctl(phase: "descended", ver: v, best: b, lbs: ls)
+  Problem(tabu: tb)
+  Schedule(seqs: ss, version: v)
+then
+  if tb and b > lower_bound(ls) {
+    modify c(phase: "ask", it: 1, bids: [], last: 0, kept: show_all(ss))
+    assert Op(tag: "out", op: "out", fields: [s_f("iter"), i_f(1), i_f(v), i_f(b)]) keep
+  } else {
+    modify c(phase: "done")
+  }
+end
+
+rule award_move
+when
+  c = Ctl(phase: "ask", it: it, ver: v, bids: bs)
+  Shop(m: m)
+  check len(bs) == m
+then
+  if award(bs) >= 0 {
+    modify c(phase: "moved", ver: v + 1)
+    assert Op(tag: "out", op: "out", fields: [s_f("move"), i_f(it), i_f(award(bs)), i_f(v + 1)]) keep
+  } else {
+    modify c(phase: "done")
+  }
+end
+
+## The move is in: keep the schedule if it is the best so far, then go on or stop.
+rule moved
+when
+  c = Ctl(phase: "moved", it: it, ver: v, best: b, last: l, kept: k, lbs: ls)
+  Schedule(seqs: ss, version: v)
+  Shop(m: m, mach: mach, dur: d)
+  Problem(patience: pat, max_iter: mx)
+  let cmax = makespan(m, mach, d, ss)
+  let better = cmax < b
+then
+  if better {
+    assert Trace(event: "tabu_best", detail: str(cmax)) keep
+  }
+  if (better and cmax == lower_bound(ls)) or it - (if better then it else l) >= pat or it >= mx {
+    modify c(phase: "done", best: min(b, cmax), last: if better then it else l,
+             kept: if better then show_all(ss) else k)
+  } else {
+    modify c(phase: "ask", it: it + 1, bids: [], best: min(b, cmax), last: if better then it else l,
+             kept: if better then show_all(ss) else k)
+    assert Op(tag: "out", op: "out", fields: [s_f("iter"), i_f(it + 1), i_f(v), i_f(min(b, cmax))]) keep
+  }
+end
+
+# ---- the answer -----------------------------------------------------------------------
+
+## The best schedule: the one kept by the tabu phase, or else the current one.
+rule finish
+  salience guard
+when
+  Ctl(phase: "done", round: r, ver: v, it: it, kept: k, lbs: ls)
+  Schedule(seqs: ss, version: v)
+  Shop(m: m, mach: mach, dur: d)
+  not Answer()
+  let final = if k != "" then read_all(k) else ss
+then
+  assert Answer(makespan: makespan(m, mach, d, final), lb: lower_bound(ls), version: v, rounds: r,
+                iterations: it, schedule: show_all(final)) keep
+  assert Op(tag: "out", op: "out", fields: [s_f("stop")]) keep
+end
+
+## Announcements arrive at the coordinator too; it has no use for these.
+rule not_for_me
+  salience cleanup
+when
+  e = Event(fields: f)
+  Role(name: "coordinator")
+  check head(f) == "solve" or head(f) == "pick" or head(f) == "reopt" or head(f) == "stop"
+then
+  retract e
+end
+
+test pred bottleneck {
+  bottleneck([(0, 5), (1, 9), (2, 9)]) == 1
+  bottleneck([(3, 1)]) == 3
+}
+
+test pred award {
+  award([(0, 0, 60, 0), (1, 0, 58, 0), (2, 1, 50, 9)]) == 1   # allowed moves win
+  award([(0, 1, 60, 12), (1, 1, 58, 14), (2, 2, 0, 0)]) == 0  # all tabu: the ban ending first
+  award([(0, 2, 0, 0), (1, 2, 0, 0)]) == -1
+}

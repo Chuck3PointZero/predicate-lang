@@ -1,0 +1,3244 @@
+{
+  "standard": "OWASP ASVS",
+  "version": "5.0.0",
+  "target_level": 2,
+  "includes_levels": [
+    1,
+    2
+  ],
+  "source": "https://raw.githubusercontent.com/OWASP/ASVS/v5.0.0/5.0/docs_en/OWASP_Application_Security_Verification_Standard_5.0.0_en.json",
+  "source_sha256": "bcdbec214d70abcfad9284a31d4f9e5134305831d628aad3aa85d7e26626cb35",
+  "review_date": "2026-12-06",
+  "repository_revision": "v1.0.0",
+  "scope": "Authenticated hosted Linda REST/WebSocket API on Python 3.12 Linux; trusted administrator loads projects/keys. Deployment access and certification excluded.",
+  "requirements": [
+    {
+      "id": "v5.0.0-1.1.1",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/wire.py",
+        "predicate/runtime/values.py",
+        "tests/test_linda_numeric_bounds.py"
+      ],
+      "next_action": "Review interpreter boundaries, typed decoding and unmanaged CLIPS dependencies.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-1.1.2",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/wire.py",
+        "predicate/runtime/values.py",
+        "tests/test_linda_numeric_bounds.py"
+      ],
+      "next_action": "Review interpreter boundaries, typed decoding and unmanaged CLIPS dependencies.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-1.2.1",
+      "level": 1,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/wire.py",
+        "predicate/runtime/values.py",
+        "tests/test_linda_numeric_bounds.py"
+      ],
+      "next_action": "Review interpreter boundaries, typed decoding and unmanaged CLIPS dependencies.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-1.2.2",
+      "level": 1,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/wire.py",
+        "predicate/runtime/values.py",
+        "tests/test_linda_numeric_bounds.py"
+      ],
+      "next_action": "Review interpreter boundaries, typed decoding and unmanaged CLIPS dependencies.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-1.2.3",
+      "level": 1,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/wire.py",
+        "predicate/runtime/values.py",
+        "tests/test_linda_numeric_bounds.py"
+      ],
+      "next_action": "Review interpreter boundaries, typed decoding and unmanaged CLIPS dependencies.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-1.2.4",
+      "level": 1,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/wire.py",
+        "predicate/runtime/values.py",
+        "tests/test_linda_numeric_bounds.py"
+      ],
+      "next_action": "Review interpreter boundaries, typed decoding and unmanaged CLIPS dependencies.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-1.2.5",
+      "level": 1,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/wire.py",
+        "predicate/runtime/values.py",
+        "tests/test_linda_numeric_bounds.py"
+      ],
+      "next_action": "Review interpreter boundaries, typed decoding and unmanaged CLIPS dependencies.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-1.2.6",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/wire.py",
+        "predicate/runtime/values.py",
+        "tests/test_linda_numeric_bounds.py"
+      ],
+      "next_action": "Review interpreter boundaries, typed decoding and unmanaged CLIPS dependencies.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-1.2.7",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/wire.py",
+        "predicate/runtime/values.py",
+        "tests/test_linda_numeric_bounds.py"
+      ],
+      "next_action": "Review interpreter boundaries, typed decoding and unmanaged CLIPS dependencies.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-1.2.8",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/wire.py",
+        "predicate/runtime/values.py",
+        "tests/test_linda_numeric_bounds.py"
+      ],
+      "next_action": "Review interpreter boundaries, typed decoding and unmanaged CLIPS dependencies.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-1.2.9",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/wire.py",
+        "predicate/runtime/values.py",
+        "tests/test_linda_numeric_bounds.py"
+      ],
+      "next_action": "Review interpreter boundaries, typed decoding and unmanaged CLIPS dependencies.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-1.3.1",
+      "level": 1,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/wire.py",
+        "predicate/runtime/values.py",
+        "tests/test_linda_numeric_bounds.py"
+      ],
+      "next_action": "Review interpreter boundaries, typed decoding and unmanaged CLIPS dependencies.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-1.3.2",
+      "level": 1,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/wire.py",
+        "predicate/runtime/values.py",
+        "tests/test_linda_numeric_bounds.py"
+      ],
+      "next_action": "Review interpreter boundaries, typed decoding and unmanaged CLIPS dependencies.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-1.3.3",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/wire.py",
+        "predicate/runtime/values.py",
+        "tests/test_linda_numeric_bounds.py"
+      ],
+      "next_action": "Review interpreter boundaries, typed decoding and unmanaged CLIPS dependencies.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-1.3.4",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/wire.py",
+        "predicate/runtime/values.py",
+        "tests/test_linda_numeric_bounds.py"
+      ],
+      "next_action": "Review interpreter boundaries, typed decoding and unmanaged CLIPS dependencies.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-1.3.5",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/wire.py",
+        "predicate/runtime/values.py",
+        "tests/test_linda_numeric_bounds.py"
+      ],
+      "next_action": "Review interpreter boundaries, typed decoding and unmanaged CLIPS dependencies.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-1.3.6",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/wire.py",
+        "predicate/runtime/values.py",
+        "tests/test_linda_numeric_bounds.py"
+      ],
+      "next_action": "Review interpreter boundaries, typed decoding and unmanaged CLIPS dependencies.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-1.3.7",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/wire.py",
+        "predicate/runtime/values.py",
+        "tests/test_linda_numeric_bounds.py"
+      ],
+      "next_action": "Review interpreter boundaries, typed decoding and unmanaged CLIPS dependencies.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-1.3.8",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/wire.py",
+        "predicate/runtime/values.py",
+        "tests/test_linda_numeric_bounds.py"
+      ],
+      "next_action": "Review interpreter boundaries, typed decoding and unmanaged CLIPS dependencies.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-1.3.9",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/wire.py",
+        "predicate/runtime/values.py",
+        "tests/test_linda_numeric_bounds.py"
+      ],
+      "next_action": "Review interpreter boundaries, typed decoding and unmanaged CLIPS dependencies.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-1.3.10",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/wire.py",
+        "predicate/runtime/values.py",
+        "tests/test_linda_numeric_bounds.py"
+      ],
+      "next_action": "Review interpreter boundaries, typed decoding and unmanaged CLIPS dependencies.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-1.3.11",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/wire.py",
+        "predicate/runtime/values.py",
+        "tests/test_linda_numeric_bounds.py"
+      ],
+      "next_action": "Review interpreter boundaries, typed decoding and unmanaged CLIPS dependencies.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-1.4.1",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/wire.py",
+        "predicate/runtime/values.py",
+        "tests/test_linda_numeric_bounds.py"
+      ],
+      "next_action": "Review interpreter boundaries, typed decoding and unmanaged CLIPS dependencies.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-1.4.2",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/wire.py",
+        "predicate/runtime/values.py",
+        "tests/test_linda_numeric_bounds.py"
+      ],
+      "next_action": "Review interpreter boundaries, typed decoding and unmanaged CLIPS dependencies.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-1.4.3",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/wire.py",
+        "predicate/runtime/values.py",
+        "tests/test_linda_numeric_bounds.py"
+      ],
+      "next_action": "Review interpreter boundaries, typed decoding and unmanaged CLIPS dependencies.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-1.5.1",
+      "level": 1,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/wire.py",
+        "predicate/runtime/values.py",
+        "tests/test_linda_numeric_bounds.py"
+      ],
+      "next_action": "Review interpreter boundaries, typed decoding and unmanaged CLIPS dependencies.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-1.5.2",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/wire.py",
+        "predicate/runtime/values.py",
+        "tests/test_linda_numeric_bounds.py"
+      ],
+      "next_action": "Review interpreter boundaries, typed decoding and unmanaged CLIPS dependencies.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-2.1.1",
+      "level": 1,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        "linda/limits.py",
+        "tests/test_linda_resource_limits.py"
+      ],
+      "next_action": "Map each operation to validation/business rules; verify delivery limits.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-2.1.2",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        "linda/limits.py",
+        "tests/test_linda_resource_limits.py"
+      ],
+      "next_action": "Map each operation to validation/business rules; verify delivery limits.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-2.1.3",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        "linda/limits.py",
+        "tests/test_linda_resource_limits.py"
+      ],
+      "next_action": "Map each operation to validation/business rules; verify delivery limits.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-2.2.1",
+      "level": 1,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        "linda/limits.py",
+        "tests/test_linda_resource_limits.py"
+      ],
+      "next_action": "Map each operation to validation/business rules; verify delivery limits.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-2.2.2",
+      "level": 1,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        "linda/limits.py",
+        "tests/test_linda_resource_limits.py"
+      ],
+      "next_action": "Map each operation to validation/business rules; verify delivery limits.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-2.2.3",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        "linda/limits.py",
+        "tests/test_linda_resource_limits.py"
+      ],
+      "next_action": "Map each operation to validation/business rules; verify delivery limits.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-2.3.1",
+      "level": 1,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        "linda/limits.py",
+        "tests/test_linda_resource_limits.py"
+      ],
+      "next_action": "Map each operation to validation/business rules; verify delivery limits.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-2.3.2",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        "linda/limits.py",
+        "tests/test_linda_resource_limits.py"
+      ],
+      "next_action": "Map each operation to validation/business rules; verify delivery limits.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-2.3.3",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        "linda/limits.py",
+        "tests/test_linda_resource_limits.py"
+      ],
+      "next_action": "Map each operation to validation/business rules; verify delivery limits.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-2.3.4",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        "linda/limits.py",
+        "tests/test_linda_resource_limits.py"
+      ],
+      "next_action": "Map each operation to validation/business rules; verify delivery limits.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-2.4.1",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        "linda/limits.py",
+        "tests/test_linda_resource_limits.py"
+      ],
+      "next_action": "Map each operation to validation/business rules; verify delivery limits.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-3.2.1",
+      "level": 1,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/server.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Assess cookie purpose/naming, origins, response headers and consuming UI.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-3.2.2",
+      "level": 1,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/server.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Assess cookie purpose/naming, origins, response headers and consuming UI.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-3.3.1",
+      "level": 1,
+      "status": "partial",
+      "rationale": "Ticket cookies set Secure, HttpOnly and SameSite=Strict, but the name (linda_ws_<hash>) has neither the __Host- nor the __Secure- prefix.",
+      "evidence": [
+        "linda/server.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Rename the cookie to __Secure-linda_ws_<hash> and update the browser client and tests.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-3.3.2",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/server.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Assess cookie purpose/naming, origins, response headers and consuming UI.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-3.3.3",
+      "level": 2,
+      "status": "partial",
+      "rationale": "The cookie is scoped to one space's path and is not shared with other hosts, but it lacks the __Host- prefix. __Host- requires Path=/, which the per-space path rules out.",
+      "evidence": [
+        "linda/server.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Either move the cookie to Path=/ with the __Host- prefix, or record __Secure- with a per-space path as the accepted alternative.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-3.3.4",
+      "level": 2,
+      "status": "verified",
+      "rationale": "The ticket response sets HttpOnly and sends the raw ticket only through Set-Cookie; the JSON body carries the client name and lifetime, never the ticket.",
+      "evidence": [
+        "linda/server.py",
+        "linda/auth.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Recheck when ticket serialization changes.",
+      "owner": "repository maintainer @Chuck3PointZero",
+      "review": {
+        "date": "2026-12-06",
+        "revision": "v1.0.0",
+        "reviewer": "AI-assisted review (Claude); approved by the repository maintainer on 2026-12-06",
+        "test_command": "python -m pytest -q tests/test_websocket_tickets.py tests/test_linda_auth_hosted.py",
+        "test_result": "passed on CPython 3.12 Linux CI (full suite green at this revision)",
+        "deployment_artifact": "none; deployment out of scope"
+      }
+    },
+    {
+      "id": "v5.0.0-3.4.1",
+      "level": 1,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/server.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Assess cookie purpose/naming, origins, response headers and consuming UI.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-3.4.2",
+      "level": 1,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/server.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Assess cookie purpose/naming, origins, response headers and consuming UI.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-3.4.3",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/server.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Assess cookie purpose/naming, origins, response headers and consuming UI.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-3.4.4",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/server.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Assess cookie purpose/naming, origins, response headers and consuming UI.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-3.4.5",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/server.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Assess cookie purpose/naming, origins, response headers and consuming UI.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-3.4.6",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/server.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Assess cookie purpose/naming, origins, response headers and consuming UI.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-3.5.1",
+      "level": 1,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/server.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Assess cookie purpose/naming, origins, response headers and consuming UI.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-3.5.2",
+      "level": 1,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/server.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Assess cookie purpose/naming, origins, response headers and consuming UI.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-3.5.3",
+      "level": 1,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/server.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Assess cookie purpose/naming, origins, response headers and consuming UI.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-3.5.4",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/server.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Assess cookie purpose/naming, origins, response headers and consuming UI.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-3.5.5",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/server.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Assess cookie purpose/naming, origins, response headers and consuming UI.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-3.7.1",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/server.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Assess cookie purpose/naming, origins, response headers and consuming UI.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-3.7.2",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/server.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Assess cookie purpose/naming, origins, response headers and consuming UI.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-4.1.1",
+      "level": 1,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        "tests/test_linda.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Review each endpoint and deployment TLS termination.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-4.1.2",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        "tests/test_linda.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Review each endpoint and deployment TLS termination.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-4.1.3",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        "tests/test_linda.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Review each endpoint and deployment TLS termination.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-4.2.1",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        "tests/test_linda.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Review each endpoint and deployment TLS termination.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-4.3.1",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "No GraphQL interface.",
+      "evidence": [
+        "linda/server.py",
+        "tests/test_linda.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-4.3.2",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "No GraphQL interface.",
+      "evidence": [
+        "linda/server.py",
+        "tests/test_linda.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-4.4.1",
+      "level": 1,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        "tests/test_linda.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Review each endpoint and deployment TLS termination.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-4.4.2",
+      "level": 2,
+      "status": "verified",
+      "rationale": "The WebSocket handshake compares Origin with the public origin (or the request's own scheme and host) plus the configured allowed origins. A foreign origin is rejected and audited before any engine or ticket is allocated. A cookie-authenticated handshake requires Origin.",
+      "evidence": [
+        "linda/server.py",
+        "linda/deployment.py",
+        "tests/test_websocket_tickets.py",
+        "tests/test_linda_production_profile.py"
+      ],
+      "next_action": "Recheck when origin configuration or the handshake path changes.",
+      "owner": "repository maintainer @Chuck3PointZero",
+      "review": {
+        "date": "2026-12-06",
+        "revision": "v1.0.0",
+        "reviewer": "AI-assisted review (Claude); approved by the repository maintainer on 2026-12-06",
+        "test_command": "python -m pytest -q tests/test_websocket_tickets.py tests/test_linda_auth_hosted.py tests/test_linda_production_profile.py",
+        "test_result": "passed on CPython 3.12 Linux CI (full suite green at this revision)",
+        "deployment_artifact": "none; deployment out of scope"
+      }
+    },
+    {
+      "id": "v5.0.0-4.4.3",
+      "level": 2,
+      "status": "verified",
+      "rationale": "Browser WebSocket sessions use dedicated handshake tickets: 256-bit CSPRNG values, stored only as digests, single-use, bound to space, client and origin, expiring within 60 seconds, capacity-bounded per key and overall, and invalidated when the key's grant changes. Live sockets close on revocation or lifetime.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/server.py",
+        "tests/test_websocket_tickets.py",
+        "tests/test_linda_auth_hosted.py"
+      ],
+      "next_action": "Recheck when ticket issuance or redemption changes.",
+      "owner": "repository maintainer @Chuck3PointZero",
+      "review": {
+        "date": "2026-12-06",
+        "revision": "v1.0.0",
+        "reviewer": "AI-assisted review (Claude); approved by the repository maintainer on 2026-12-06",
+        "test_command": "python -m pytest -q tests/test_websocket_tickets.py tests/test_linda_auth_hosted.py",
+        "test_result": "passed on CPython 3.12 Linux CI (full suite green at this revision)",
+        "deployment_artifact": "none; deployment out of scope"
+      }
+    },
+    {
+      "id": "v5.0.0-4.4.4",
+      "level": 2,
+      "status": "verified",
+      "rationale": "A ticket can only be minted by an authenticated POST (Bearer API key) to the space's ticket endpoint, and is delivered as a Secure cookie that the following handshake redeems. Production profiles require TLS directly or through a trusted proxy.",
+      "evidence": [
+        "linda/server.py",
+        "linda/deployment.py",
+        "tests/test_websocket_tickets.py",
+        "tests/test_linda_production_profile.py"
+      ],
+      "next_action": "Recheck when the ticket endpoint or production profile changes.",
+      "owner": "repository maintainer @Chuck3PointZero",
+      "review": {
+        "date": "2026-12-06",
+        "revision": "v1.0.0",
+        "reviewer": "AI-assisted review (Claude); approved by the repository maintainer on 2026-12-06",
+        "test_command": "python -m pytest -q tests/test_websocket_tickets.py tests/test_linda_auth_hosted.py tests/test_linda_production_profile.py",
+        "test_result": "passed on CPython 3.12 Linux CI (full suite green at this revision)",
+        "deployment_artifact": "none; deployment out of scope"
+      }
+    },
+    {
+      "id": "v5.0.0-5.1.1",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "No remote file API. Local trusted loading and host filesystem effects require a separate embedding review.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-5.2.1",
+      "level": 1,
+      "status": "not_applicable",
+      "rationale": "No remote file API. Local trusted loading and host filesystem effects require a separate embedding review.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-5.2.2",
+      "level": 1,
+      "status": "not_applicable",
+      "rationale": "No remote file API. Local trusted loading and host filesystem effects require a separate embedding review.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-5.2.3",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "No remote file API. Local trusted loading and host filesystem effects require a separate embedding review.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-5.3.1",
+      "level": 1,
+      "status": "not_applicable",
+      "rationale": "No remote file API. Local trusted loading and host filesystem effects require a separate embedding review.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-5.3.2",
+      "level": 1,
+      "status": "not_applicable",
+      "rationale": "No remote file API. Local trusted loading and host filesystem effects require a separate embedding review.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-5.4.1",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "No remote file API. Local trusted loading and host filesystem effects require a separate embedding review.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-5.4.2",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "No remote file API. Local trusted loading and host filesystem effects require a separate embedding review.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-5.4.3",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "No remote file API. Local trusted loading and host filesystem effects require a separate embedding review.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-6.1.1",
+      "level": 1,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/keys.py",
+        "linda/auth.py",
+        "tests/test_linda_auth_hosted.py"
+      ],
+      "next_action": "Review API-key provisioning, holder lifecycle, administration and deployment-specific human authentication.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-6.1.2",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/keys.py",
+        "linda/auth.py",
+        "tests/test_linda_auth_hosted.py"
+      ],
+      "next_action": "Review API-key provisioning, holder lifecycle, administration and deployment-specific human authentication.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-6.1.3",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/keys.py",
+        "linda/auth.py",
+        "tests/test_linda_auth_hosted.py"
+      ],
+      "next_action": "Review API-key provisioning, holder lifecycle, administration and deployment-specific human authentication.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-6.2.1",
+      "level": 1,
+      "status": "not_applicable",
+      "rationale": "Generated API keys; no password enrollment/authentication.",
+      "evidence": [
+        "linda/keys.py",
+        "linda/auth.py",
+        "tests/test_linda_auth_hosted.py"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-6.2.2",
+      "level": 1,
+      "status": "not_applicable",
+      "rationale": "Generated API keys; no password enrollment/authentication.",
+      "evidence": [
+        "linda/keys.py",
+        "linda/auth.py",
+        "tests/test_linda_auth_hosted.py"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-6.2.3",
+      "level": 1,
+      "status": "not_applicable",
+      "rationale": "Generated API keys; no password enrollment/authentication.",
+      "evidence": [
+        "linda/keys.py",
+        "linda/auth.py",
+        "tests/test_linda_auth_hosted.py"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-6.2.4",
+      "level": 1,
+      "status": "not_applicable",
+      "rationale": "Generated API keys; no password enrollment/authentication.",
+      "evidence": [
+        "linda/keys.py",
+        "linda/auth.py",
+        "tests/test_linda_auth_hosted.py"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-6.2.5",
+      "level": 1,
+      "status": "not_applicable",
+      "rationale": "Generated API keys; no password enrollment/authentication.",
+      "evidence": [
+        "linda/keys.py",
+        "linda/auth.py",
+        "tests/test_linda_auth_hosted.py"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-6.2.6",
+      "level": 1,
+      "status": "not_applicable",
+      "rationale": "Generated API keys; no password enrollment/authentication.",
+      "evidence": [
+        "linda/keys.py",
+        "linda/auth.py",
+        "tests/test_linda_auth_hosted.py"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-6.2.7",
+      "level": 1,
+      "status": "not_applicable",
+      "rationale": "Generated API keys; no password enrollment/authentication.",
+      "evidence": [
+        "linda/keys.py",
+        "linda/auth.py",
+        "tests/test_linda_auth_hosted.py"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-6.2.8",
+      "level": 1,
+      "status": "not_applicable",
+      "rationale": "Generated API keys; no password enrollment/authentication.",
+      "evidence": [
+        "linda/keys.py",
+        "linda/auth.py",
+        "tests/test_linda_auth_hosted.py"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-6.2.9",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "Generated API keys; no password enrollment/authentication.",
+      "evidence": [
+        "linda/keys.py",
+        "linda/auth.py",
+        "tests/test_linda_auth_hosted.py"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-6.2.10",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "Generated API keys; no password enrollment/authentication.",
+      "evidence": [
+        "linda/keys.py",
+        "linda/auth.py",
+        "tests/test_linda_auth_hosted.py"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-6.2.11",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "Generated API keys; no password enrollment/authentication.",
+      "evidence": [
+        "linda/keys.py",
+        "linda/auth.py",
+        "tests/test_linda_auth_hosted.py"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-6.2.12",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "Generated API keys; no password enrollment/authentication.",
+      "evidence": [
+        "linda/keys.py",
+        "linda/auth.py",
+        "tests/test_linda_auth_hosted.py"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-6.3.1",
+      "level": 1,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/keys.py",
+        "linda/auth.py",
+        "tests/test_linda_auth_hosted.py"
+      ],
+      "next_action": "Review API-key provisioning, holder lifecycle, administration and deployment-specific human authentication.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-6.3.2",
+      "level": 1,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/keys.py",
+        "linda/auth.py",
+        "tests/test_linda_auth_hosted.py"
+      ],
+      "next_action": "Review API-key provisioning, holder lifecycle, administration and deployment-specific human authentication.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-6.3.3",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/keys.py",
+        "linda/auth.py",
+        "tests/test_linda_auth_hosted.py"
+      ],
+      "next_action": "Review API-key provisioning, holder lifecycle, administration and deployment-specific human authentication.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-6.3.4",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/keys.py",
+        "linda/auth.py",
+        "tests/test_linda_auth_hosted.py"
+      ],
+      "next_action": "Review API-key provisioning, holder lifecycle, administration and deployment-specific human authentication.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-6.4.1",
+      "level": 1,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/keys.py",
+        "linda/auth.py",
+        "tests/test_linda_auth_hosted.py"
+      ],
+      "next_action": "Review API-key provisioning, holder lifecycle, administration and deployment-specific human authentication.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-6.4.2",
+      "level": 1,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/keys.py",
+        "linda/auth.py",
+        "tests/test_linda_auth_hosted.py"
+      ],
+      "next_action": "Review API-key provisioning, holder lifecycle, administration and deployment-specific human authentication.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-6.4.3",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/keys.py",
+        "linda/auth.py",
+        "tests/test_linda_auth_hosted.py"
+      ],
+      "next_action": "Review API-key provisioning, holder lifecycle, administration and deployment-specific human authentication.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-6.4.4",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/keys.py",
+        "linda/auth.py",
+        "tests/test_linda_auth_hosted.py"
+      ],
+      "next_action": "Review API-key provisioning, holder lifecycle, administration and deployment-specific human authentication.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-6.5.1",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/keys.py",
+        "linda/auth.py",
+        "tests/test_linda_auth_hosted.py"
+      ],
+      "next_action": "Review API-key provisioning, holder lifecycle, administration and deployment-specific human authentication.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-6.5.2",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/keys.py",
+        "linda/auth.py",
+        "tests/test_linda_auth_hosted.py"
+      ],
+      "next_action": "Review API-key provisioning, holder lifecycle, administration and deployment-specific human authentication.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-6.5.3",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/keys.py",
+        "linda/auth.py",
+        "tests/test_linda_auth_hosted.py"
+      ],
+      "next_action": "Review API-key provisioning, holder lifecycle, administration and deployment-specific human authentication.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-6.5.4",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/keys.py",
+        "linda/auth.py",
+        "tests/test_linda_auth_hosted.py"
+      ],
+      "next_action": "Review API-key provisioning, holder lifecycle, administration and deployment-specific human authentication.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-6.5.5",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/keys.py",
+        "linda/auth.py",
+        "tests/test_linda_auth_hosted.py"
+      ],
+      "next_action": "Review API-key provisioning, holder lifecycle, administration and deployment-specific human authentication.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-6.6.1",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "No out-of-band login.",
+      "evidence": [
+        "linda/keys.py",
+        "linda/auth.py",
+        "tests/test_linda_auth_hosted.py"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-6.6.2",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "No out-of-band login.",
+      "evidence": [
+        "linda/keys.py",
+        "linda/auth.py",
+        "tests/test_linda_auth_hosted.py"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-6.6.3",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "No out-of-band login.",
+      "evidence": [
+        "linda/keys.py",
+        "linda/auth.py",
+        "tests/test_linda_auth_hosted.py"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-6.8.1",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "No identity-provider integration.",
+      "evidence": [
+        "linda/keys.py",
+        "linda/auth.py",
+        "tests/test_linda_auth_hosted.py"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-6.8.2",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "No identity-provider integration.",
+      "evidence": [
+        "linda/keys.py",
+        "linda/auth.py",
+        "tests/test_linda_auth_hosted.py"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-6.8.3",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "No identity-provider integration.",
+      "evidence": [
+        "linda/keys.py",
+        "linda/auth.py",
+        "tests/test_linda_auth_hosted.py"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-6.8.4",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "No identity-provider integration.",
+      "evidence": [
+        "linda/keys.py",
+        "linda/auth.py",
+        "tests/test_linda_auth_hosted.py"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-7.1.1",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/server.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Distinguish static API credentials from handshake tickets and WebSocket sessions; verify rotation/termination policy.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-7.1.2",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/server.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Distinguish static API credentials from handshake tickets and WebSocket sessions; verify rotation/termination policy.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-7.1.3",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/server.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Distinguish static API credentials from handshake tickets and WebSocket sessions; verify rotation/termination policy.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-7.2.1",
+      "level": 1,
+      "status": "verified",
+      "rationale": "All credential and ticket checks run in the server: API keys are looked up by digest in the server's key table, and tickets are validated and consumed by the server's ticket store. Clients never verify their own tokens.",
+      "evidence": [
+        "linda/keys.py",
+        "linda/auth.py",
+        "linda/server.py",
+        "tests/test_websocket_tickets.py",
+        "tests/test_linda_auth_hosted.py"
+      ],
+      "next_action": "Recheck if token verification moves out of the server process.",
+      "owner": "repository maintainer @Chuck3PointZero",
+      "review": {
+        "date": "2026-12-06",
+        "revision": "v1.0.0",
+        "reviewer": "AI-assisted review (Claude); approved by the repository maintainer on 2026-12-06",
+        "test_command": "python -m pytest -q tests/test_websocket_tickets.py tests/test_linda_auth_hosted.py",
+        "test_result": "passed on CPython 3.12 Linux CI (full suite green at this revision)",
+        "deployment_artifact": "none; deployment out of scope"
+      }
+    },
+    {
+      "id": "v5.0.0-7.2.2",
+      "level": 1,
+      "status": "partial",
+      "rationale": "Browser sessions use dynamically generated handshake tickets. Native and REST clients authenticate every request and socket with a static API key; there is no separate session token for them.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/server.py",
+        "linda/keys.py",
+        "tests/test_linda_auth_hosted.py"
+      ],
+      "next_action": "Decide whether static API keys for native clients are an accepted exception for this API, or add short-lived session tokens for them.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-7.2.3",
+      "level": 1,
+      "status": "verified",
+      "rationale": "Tickets use secrets.token_urlsafe(32) (256 random bits), are stored only as digests, and are single-use; tests cover issuance, consumption and concurrent redemption.",
+      "evidence": [
+        "linda/auth.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Keep the standard-library CSPRNG and token size when issuance changes.",
+      "owner": "repository maintainer @Chuck3PointZero",
+      "review": {
+        "date": "2026-12-06",
+        "revision": "v1.0.0",
+        "reviewer": "AI-assisted review (Claude); approved by the repository maintainer on 2026-12-06",
+        "test_command": "python -m pytest -q tests/test_websocket_tickets.py tests/test_linda_auth_hosted.py",
+        "test_result": "passed on CPython 3.12 Linux CI (full suite green at this revision)",
+        "deployment_artifact": "none; deployment out of scope"
+      }
+    },
+    {
+      "id": "v5.0.0-7.2.4",
+      "level": 1,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/server.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Distinguish static API credentials from handshake tickets and WebSocket sessions; verify rotation/termination policy.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-7.3.1",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/server.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Distinguish static API credentials from handshake tickets and WebSocket sessions; verify rotation/termination policy.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-7.3.2",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/server.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Distinguish static API credentials from handshake tickets and WebSocket sessions; verify rotation/termination policy.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-7.4.1",
+      "level": 1,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/server.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Distinguish static API credentials from handshake tickets and WebSocket sessions; verify rotation/termination policy.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-7.4.2",
+      "level": 1,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/server.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Distinguish static API credentials from handshake tickets and WebSocket sessions; verify rotation/termination policy.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-7.4.3",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/server.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Distinguish static API credentials from handshake tickets and WebSocket sessions; verify rotation/termination policy.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-7.4.4",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/server.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Distinguish static API credentials from handshake tickets and WebSocket sessions; verify rotation/termination policy.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-7.4.5",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/server.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Distinguish static API credentials from handshake tickets and WebSocket sessions; verify rotation/termination policy.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-7.5.1",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/server.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Distinguish static API credentials from handshake tickets and WebSocket sessions; verify rotation/termination policy.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-7.5.2",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/server.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Distinguish static API credentials from handshake tickets and WebSocket sessions; verify rotation/termination policy.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-7.6.1",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "No federated reauthentication.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/server.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-7.6.2",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "No federated reauthentication.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/server.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-8.1.1",
+      "level": 1,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        "linda/keys.py",
+        "tests/test_linda_auth_hosted.py"
+      ],
+      "next_action": "Confirm space-wide grants satisfy the data model; there is no general field ACL.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-8.1.2",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        "linda/keys.py",
+        "tests/test_linda_auth_hosted.py"
+      ],
+      "next_action": "Confirm space-wide grants satisfy the data model; there is no general field ACL.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-8.2.1",
+      "level": 1,
+      "status": "partial",
+      "rationale": "Keys grant whole spaces; a key that grants a space may use every operation on it. Administration (key replacement and revocation) is available only to the trusted local administrator, not over the API.",
+      "evidence": [
+        "linda/keys.py",
+        "linda/server.py",
+        "tests/test_linda_auth_hosted.py"
+      ],
+      "next_action": "Decide whether per-operation grants (for example read-only keys) are required.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-8.2.2",
+      "level": 1,
+      "status": "partial",
+      "rationale": "Access is enforced per space: a key reaches only the spaces it grants, and tests show requests for other spaces are denied. Within a space all tuples are shared by design, with no per-tuple ownership.",
+      "evidence": [
+        "linda/keys.py",
+        "linda/server.py",
+        "tests/test_linda_auth_hosted.py"
+      ],
+      "next_action": "Record whether per-space isolation is the intended data-ownership boundary, or add per-tuple access control.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-8.2.3",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        "linda/keys.py",
+        "tests/test_linda_auth_hosted.py"
+      ],
+      "next_action": "Confirm space-wide grants satisfy the data model; there is no general field ACL.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-8.3.1",
+      "level": 1,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        "linda/keys.py",
+        "tests/test_linda_auth_hosted.py"
+      ],
+      "next_action": "Confirm space-wide grants satisfy the data model; there is no general field ACL.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-8.4.1",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        "linda/keys.py",
+        "tests/test_linda_auth_hosted.py"
+      ],
+      "next_action": "Confirm space-wide grants satisfy the data model; there is no general field ACL.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-9.1.1",
+      "level": 1,
+      "status": "not_applicable",
+      "rationale": "Keys and tickets are opaque reference credentials, not self-contained tokens.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-9.1.2",
+      "level": 1,
+      "status": "not_applicable",
+      "rationale": "Keys and tickets are opaque reference credentials, not self-contained tokens.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-9.1.3",
+      "level": 1,
+      "status": "not_applicable",
+      "rationale": "Keys and tickets are opaque reference credentials, not self-contained tokens.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-9.2.1",
+      "level": 1,
+      "status": "not_applicable",
+      "rationale": "Keys and tickets are opaque reference credentials, not self-contained tokens.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-9.2.2",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "Keys and tickets are opaque reference credentials, not self-contained tokens.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-9.2.3",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "Keys and tickets are opaque reference credentials, not self-contained tokens.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-9.2.4",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "Keys and tickets are opaque reference credentials, not self-contained tokens.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-10.1.1",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "No OAuth/OIDC implementation.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-10.1.2",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "No OAuth/OIDC implementation.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-10.2.1",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "No OAuth/OIDC implementation.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-10.2.2",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "No OAuth/OIDC implementation.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-10.3.1",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "No OAuth/OIDC implementation.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-10.3.2",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "No OAuth/OIDC implementation.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-10.3.3",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "No OAuth/OIDC implementation.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-10.3.4",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "No OAuth/OIDC implementation.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-10.4.1",
+      "level": 1,
+      "status": "not_applicable",
+      "rationale": "No OAuth/OIDC implementation.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-10.4.2",
+      "level": 1,
+      "status": "not_applicable",
+      "rationale": "No OAuth/OIDC implementation.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-10.4.3",
+      "level": 1,
+      "status": "not_applicable",
+      "rationale": "No OAuth/OIDC implementation.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-10.4.4",
+      "level": 1,
+      "status": "not_applicable",
+      "rationale": "No OAuth/OIDC implementation.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-10.4.5",
+      "level": 1,
+      "status": "not_applicable",
+      "rationale": "No OAuth/OIDC implementation.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-10.4.6",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "No OAuth/OIDC implementation.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-10.4.7",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "No OAuth/OIDC implementation.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-10.4.8",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "No OAuth/OIDC implementation.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-10.4.9",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "No OAuth/OIDC implementation.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-10.4.10",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "No OAuth/OIDC implementation.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-10.4.11",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "No OAuth/OIDC implementation.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-10.5.1",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "No OAuth/OIDC implementation.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-10.5.2",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "No OAuth/OIDC implementation.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-10.5.3",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "No OAuth/OIDC implementation.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-10.5.4",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "No OAuth/OIDC implementation.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-10.5.5",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "No OAuth/OIDC implementation.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-10.6.1",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "No OAuth/OIDC implementation.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-10.6.2",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "No OAuth/OIDC implementation.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-10.7.1",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "No OAuth/OIDC implementation.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-10.7.2",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "No OAuth/OIDC implementation.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-10.7.3",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "No OAuth/OIDC implementation.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-11.1.1",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/keys.py"
+      ],
+      "next_action": "Inventory cryptographic purposes, randomness, key lifecycle and TLS.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-11.1.2",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/keys.py"
+      ],
+      "next_action": "Inventory cryptographic purposes, randomness, key lifecycle and TLS.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-11.2.1",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/keys.py"
+      ],
+      "next_action": "Inventory cryptographic purposes, randomness, key lifecycle and TLS.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-11.2.2",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/keys.py"
+      ],
+      "next_action": "Inventory cryptographic purposes, randomness, key lifecycle and TLS.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-11.2.3",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/keys.py"
+      ],
+      "next_action": "Inventory cryptographic purposes, randomness, key lifecycle and TLS.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-11.3.1",
+      "level": 1,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/keys.py"
+      ],
+      "next_action": "Inventory cryptographic purposes, randomness, key lifecycle and TLS.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-11.3.2",
+      "level": 1,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/keys.py"
+      ],
+      "next_action": "Inventory cryptographic purposes, randomness, key lifecycle and TLS.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-11.3.3",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/keys.py"
+      ],
+      "next_action": "Inventory cryptographic purposes, randomness, key lifecycle and TLS.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-11.4.1",
+      "level": 1,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/keys.py"
+      ],
+      "next_action": "Inventory cryptographic purposes, randomness, key lifecycle and TLS.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-11.4.2",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/keys.py"
+      ],
+      "next_action": "Inventory cryptographic purposes, randomness, key lifecycle and TLS.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-11.4.3",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/keys.py"
+      ],
+      "next_action": "Inventory cryptographic purposes, randomness, key lifecycle and TLS.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-11.4.4",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/keys.py"
+      ],
+      "next_action": "Inventory cryptographic purposes, randomness, key lifecycle and TLS.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-11.5.1",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/keys.py"
+      ],
+      "next_action": "Inventory cryptographic purposes, randomness, key lifecycle and TLS.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-11.6.1",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/keys.py"
+      ],
+      "next_action": "Inventory cryptographic purposes, randomness, key lifecycle and TLS.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-12.1.1",
+      "level": 1,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Obtain deployed TLS/proxy/certificate evidence; local tests cannot verify deployment.",
+      "owner": "deployment operator (assignment required)"
+    },
+    {
+      "id": "v5.0.0-12.1.2",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Obtain deployed TLS/proxy/certificate evidence; local tests cannot verify deployment.",
+      "owner": "deployment operator (assignment required)"
+    },
+    {
+      "id": "v5.0.0-12.1.3",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Obtain deployed TLS/proxy/certificate evidence; local tests cannot verify deployment.",
+      "owner": "deployment operator (assignment required)"
+    },
+    {
+      "id": "v5.0.0-12.2.1",
+      "level": 1,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Obtain deployed TLS/proxy/certificate evidence; local tests cannot verify deployment.",
+      "owner": "deployment operator (assignment required)"
+    },
+    {
+      "id": "v5.0.0-12.2.2",
+      "level": 1,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Obtain deployed TLS/proxy/certificate evidence; local tests cannot verify deployment.",
+      "owner": "deployment operator (assignment required)"
+    },
+    {
+      "id": "v5.0.0-12.3.1",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Obtain deployed TLS/proxy/certificate evidence; local tests cannot verify deployment.",
+      "owner": "deployment operator (assignment required)"
+    },
+    {
+      "id": "v5.0.0-12.3.2",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Obtain deployed TLS/proxy/certificate evidence; local tests cannot verify deployment.",
+      "owner": "deployment operator (assignment required)"
+    },
+    {
+      "id": "v5.0.0-12.3.3",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Obtain deployed TLS/proxy/certificate evidence; local tests cannot verify deployment.",
+      "owner": "deployment operator (assignment required)"
+    },
+    {
+      "id": "v5.0.0-12.3.4",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Obtain deployed TLS/proxy/certificate evidence; local tests cannot verify deployment.",
+      "owner": "deployment operator (assignment required)"
+    },
+    {
+      "id": "v5.0.0-13.1.1",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        ".github/workflows/tests.yml"
+      ],
+      "next_action": "Obtain deployment image, secrets, network and proxy evidence.",
+      "owner": "deployment operator (assignment required)"
+    },
+    {
+      "id": "v5.0.0-13.2.1",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        ".github/workflows/tests.yml"
+      ],
+      "next_action": "Obtain deployment image, secrets, network and proxy evidence.",
+      "owner": "deployment operator (assignment required)"
+    },
+    {
+      "id": "v5.0.0-13.2.2",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        ".github/workflows/tests.yml"
+      ],
+      "next_action": "Obtain deployment image, secrets, network and proxy evidence.",
+      "owner": "deployment operator (assignment required)"
+    },
+    {
+      "id": "v5.0.0-13.2.3",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        ".github/workflows/tests.yml"
+      ],
+      "next_action": "Obtain deployment image, secrets, network and proxy evidence.",
+      "owner": "deployment operator (assignment required)"
+    },
+    {
+      "id": "v5.0.0-13.2.4",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        ".github/workflows/tests.yml"
+      ],
+      "next_action": "Obtain deployment image, secrets, network and proxy evidence.",
+      "owner": "deployment operator (assignment required)"
+    },
+    {
+      "id": "v5.0.0-13.2.5",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        ".github/workflows/tests.yml"
+      ],
+      "next_action": "Obtain deployment image, secrets, network and proxy evidence.",
+      "owner": "deployment operator (assignment required)"
+    },
+    {
+      "id": "v5.0.0-13.3.1",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        ".github/workflows/tests.yml"
+      ],
+      "next_action": "Obtain deployment image, secrets, network and proxy evidence.",
+      "owner": "deployment operator (assignment required)"
+    },
+    {
+      "id": "v5.0.0-13.3.2",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        ".github/workflows/tests.yml"
+      ],
+      "next_action": "Obtain deployment image, secrets, network and proxy evidence.",
+      "owner": "deployment operator (assignment required)"
+    },
+    {
+      "id": "v5.0.0-13.4.1",
+      "level": 1,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        ".github/workflows/tests.yml"
+      ],
+      "next_action": "Obtain deployment image, secrets, network and proxy evidence.",
+      "owner": "deployment operator (assignment required)"
+    },
+    {
+      "id": "v5.0.0-13.4.2",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        ".github/workflows/tests.yml"
+      ],
+      "next_action": "Obtain deployment image, secrets, network and proxy evidence.",
+      "owner": "deployment operator (assignment required)"
+    },
+    {
+      "id": "v5.0.0-13.4.3",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        ".github/workflows/tests.yml"
+      ],
+      "next_action": "Obtain deployment image, secrets, network and proxy evidence.",
+      "owner": "deployment operator (assignment required)"
+    },
+    {
+      "id": "v5.0.0-13.4.4",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        ".github/workflows/tests.yml"
+      ],
+      "next_action": "Obtain deployment image, secrets, network and proxy evidence.",
+      "owner": "deployment operator (assignment required)"
+    },
+    {
+      "id": "v5.0.0-13.4.5",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        ".github/workflows/tests.yml"
+      ],
+      "next_action": "Obtain deployment image, secrets, network and proxy evidence.",
+      "owner": "deployment operator (assignment required)"
+    },
+    {
+      "id": "v5.0.0-14.1.1",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        "docs/linda.md"
+      ],
+      "next_action": "Assign data classification, retention and deletion policy; inspect logs and client caches.",
+      "owner": "deployment operator (assignment required)"
+    },
+    {
+      "id": "v5.0.0-14.1.2",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        "docs/linda.md"
+      ],
+      "next_action": "Assign data classification, retention and deletion policy; inspect logs and client caches.",
+      "owner": "deployment operator (assignment required)"
+    },
+    {
+      "id": "v5.0.0-14.2.1",
+      "level": 1,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        "docs/linda.md"
+      ],
+      "next_action": "Assign data classification, retention and deletion policy; inspect logs and client caches.",
+      "owner": "deployment operator (assignment required)"
+    },
+    {
+      "id": "v5.0.0-14.2.2",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        "docs/linda.md"
+      ],
+      "next_action": "Assign data classification, retention and deletion policy; inspect logs and client caches.",
+      "owner": "deployment operator (assignment required)"
+    },
+    {
+      "id": "v5.0.0-14.2.3",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        "docs/linda.md"
+      ],
+      "next_action": "Assign data classification, retention and deletion policy; inspect logs and client caches.",
+      "owner": "deployment operator (assignment required)"
+    },
+    {
+      "id": "v5.0.0-14.2.4",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        "docs/linda.md"
+      ],
+      "next_action": "Assign data classification, retention and deletion policy; inspect logs and client caches.",
+      "owner": "deployment operator (assignment required)"
+    },
+    {
+      "id": "v5.0.0-14.3.1",
+      "level": 1,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        "docs/linda.md"
+      ],
+      "next_action": "Assign data classification, retention and deletion policy; inspect logs and client caches.",
+      "owner": "deployment operator (assignment required)"
+    },
+    {
+      "id": "v5.0.0-14.3.2",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        "docs/linda.md"
+      ],
+      "next_action": "Assign data classification, retention and deletion policy; inspect logs and client caches.",
+      "owner": "deployment operator (assignment required)"
+    },
+    {
+      "id": "v5.0.0-14.3.3",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/server.py",
+        "docs/linda.md"
+      ],
+      "next_action": "Assign data classification, retention and deletion policy; inspect logs and client caches.",
+      "owner": "deployment operator (assignment required)"
+    },
+    {
+      "id": "v5.0.0-15.1.1",
+      "level": 1,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/limits.py",
+        "tests/test_linda_resource_limits.py",
+        "tests/test_linda_incomplete_execution.py"
+      ],
+      "next_action": "Verify production dependencies/resources, space faults, queued output and host permissions.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-15.1.2",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/limits.py",
+        "tests/test_linda_resource_limits.py",
+        "tests/test_linda_incomplete_execution.py"
+      ],
+      "next_action": "Verify production dependencies/resources, space faults, queued output and host permissions.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-15.1.3",
+      "level": 2,
+      "status": "verified",
+      "rationale": "docs/linda-resources.md documents the resource-demanding operations and their admission budgets, output limits and fault recovery. It states that spaces run in the server process with no CPU deadline or memory cap, and that operators must bound CPU and memory with OS limits on the server process.",
+      "evidence": [
+        "docs/linda-resources.md",
+        "linda/limits.py"
+      ],
+      "next_action": "Update the document when budgets, defaults or the execution model change.",
+      "owner": "repository maintainer @Chuck3PointZero",
+      "review": {
+        "date": "2026-12-06",
+        "revision": "v1.0.0",
+        "reviewer": "AI-assisted review (Claude); approved by the repository maintainer on 2026-12-06",
+        "test_command": "python -m pytest -q tests/test_linda_resource_limits.py tests/test_linda_delivery_budgets.py tests/test_linda_outbound.py tests/test_linda_incomplete_execution.py",
+        "test_result": "passed on CPython 3.12 Linux CI (full suite green at this revision)",
+        "deployment_artifact": "none; deployment out of scope"
+      }
+    },
+    {
+      "id": "v5.0.0-15.2.1",
+      "level": 1,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/limits.py",
+        "tests/test_linda_resource_limits.py",
+        "tests/test_linda_incomplete_execution.py"
+      ],
+      "next_action": "Verify production dependencies/resources, space faults, queued output and host permissions.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-15.2.2",
+      "level": 2,
+      "status": "partial",
+      "rationale": "Admission budgets, delivery budgets, bounded outbound queues and the rule-firing budget are implemented and tested. There is no in-process CPU deadline or memory cap: a rule program or extern that runs long inside one firing, or allocates without bound, affects the whole server, and the documented defense is OS limits on the server process.",
+      "evidence": [
+        "linda/limits.py",
+        "linda/outbound.py",
+        "linda/server.py",
+        "tests/test_linda_resource_limits.py",
+        "tests/test_linda_delivery_budgets.py",
+        "tests/test_linda_outbound.py",
+        "tests/test_linda_incomplete_execution.py"
+      ],
+      "next_action": "Provide or document a reference OS-level limit configuration (for example container or cgroup CPU and memory limits) and record it as deployment evidence.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-15.2.3",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/limits.py",
+        "tests/test_linda_resource_limits.py",
+        "tests/test_linda_incomplete_execution.py"
+      ],
+      "next_action": "Verify production dependencies/resources, space faults, queued output and host permissions.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-15.3.1",
+      "level": 1,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/limits.py",
+        "tests/test_linda_resource_limits.py",
+        "tests/test_linda_incomplete_execution.py"
+      ],
+      "next_action": "Verify production dependencies/resources, space faults, queued output and host permissions.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-15.3.2",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/limits.py",
+        "tests/test_linda_resource_limits.py",
+        "tests/test_linda_incomplete_execution.py"
+      ],
+      "next_action": "Verify production dependencies/resources, space faults, queued output and host permissions.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-15.3.3",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/limits.py",
+        "tests/test_linda_resource_limits.py",
+        "tests/test_linda_incomplete_execution.py"
+      ],
+      "next_action": "Verify production dependencies/resources, space faults, queued output and host permissions.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-15.3.4",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/limits.py",
+        "tests/test_linda_resource_limits.py",
+        "tests/test_linda_incomplete_execution.py"
+      ],
+      "next_action": "Verify production dependencies/resources, space faults, queued output and host permissions.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-15.3.5",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/limits.py",
+        "tests/test_linda_resource_limits.py",
+        "tests/test_linda_incomplete_execution.py"
+      ],
+      "next_action": "Verify production dependencies/resources, space faults, queued output and host permissions.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-15.3.6",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/limits.py",
+        "tests/test_linda_resource_limits.py",
+        "tests/test_linda_incomplete_execution.py"
+      ],
+      "next_action": "Verify production dependencies/resources, space faults, queued output and host permissions.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-15.3.7",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/limits.py",
+        "tests/test_linda_resource_limits.py",
+        "tests/test_linda_incomplete_execution.py"
+      ],
+      "next_action": "Verify production dependencies/resources, space faults, queued output and host permissions.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-16.1.1",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/limits.py",
+        "tests/test_linda_incomplete_execution.py"
+      ],
+      "next_action": "Inventory events, safe fields, sinks, access, retention and alert routing; obtain operational evidence.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-16.2.1",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/limits.py",
+        "tests/test_linda_incomplete_execution.py"
+      ],
+      "next_action": "Inventory events, safe fields, sinks, access, retention and alert routing; obtain operational evidence.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-16.2.2",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/limits.py",
+        "tests/test_linda_incomplete_execution.py"
+      ],
+      "next_action": "Inventory events, safe fields, sinks, access, retention and alert routing; obtain operational evidence.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-16.2.3",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/limits.py",
+        "tests/test_linda_incomplete_execution.py"
+      ],
+      "next_action": "Inventory events, safe fields, sinks, access, retention and alert routing; obtain operational evidence.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-16.2.4",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/limits.py",
+        "tests/test_linda_incomplete_execution.py"
+      ],
+      "next_action": "Inventory events, safe fields, sinks, access, retention and alert routing; obtain operational evidence.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-16.2.5",
+      "level": 2,
+      "status": "verified",
+      "rationale": "Security events use a fixed schema with allowlisted reasons and validated names; credentials, tickets, key digests and exception text are never fields. The access logger omits query strings, headers and bodies.",
+      "evidence": [
+        "linda/audit.py",
+        "linda/auth.py",
+        "tests/test_linda_security_audit.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Log storage, retention and access are deployment concerns outside this scope.",
+      "owner": "repository maintainer @Chuck3PointZero",
+      "review": {
+        "date": "2026-12-06",
+        "revision": "v1.0.0",
+        "reviewer": "AI-assisted review (Claude); approved by the repository maintainer on 2026-12-06",
+        "test_command": "python -m pytest -q tests/test_linda_security_audit.py tests/test_websocket_tickets.py tests/test_linda_incomplete_execution.py",
+        "test_result": "passed on CPython 3.12 Linux CI (full suite green at this revision)",
+        "deployment_artifact": "none; deployment out of scope"
+      }
+    },
+    {
+      "id": "v5.0.0-16.3.1",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/limits.py",
+        "tests/test_linda_incomplete_execution.py"
+      ],
+      "next_action": "Inventory events, safe fields, sinks, access, retention and alert routing; obtain operational evidence.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-16.3.2",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/limits.py",
+        "tests/test_linda_incomplete_execution.py"
+      ],
+      "next_action": "Inventory events, safe fields, sinks, access, retention and alert routing; obtain operational evidence.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-16.3.3",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/limits.py",
+        "tests/test_linda_incomplete_execution.py"
+      ],
+      "next_action": "Inventory events, safe fields, sinks, access, retention and alert routing; obtain operational evidence.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-16.3.4",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/limits.py",
+        "tests/test_linda_incomplete_execution.py"
+      ],
+      "next_action": "Inventory events, safe fields, sinks, access, retention and alert routing; obtain operational evidence.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-16.4.1",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/limits.py",
+        "tests/test_linda_incomplete_execution.py"
+      ],
+      "next_action": "Inventory events, safe fields, sinks, access, retention and alert routing; obtain operational evidence.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-16.4.2",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/limits.py",
+        "tests/test_linda_incomplete_execution.py"
+      ],
+      "next_action": "Inventory events, safe fields, sinks, access, retention and alert routing; obtain operational evidence.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-16.4.3",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/limits.py",
+        "tests/test_linda_incomplete_execution.py"
+      ],
+      "next_action": "Inventory events, safe fields, sinks, access, retention and alert routing; obtain operational evidence.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-16.5.1",
+      "level": 2,
+      "status": "unassessed",
+      "rationale": "Potentially applicable; requirement-level applicability and verification remain open.",
+      "evidence": [
+        "linda/auth.py",
+        "linda/limits.py",
+        "tests/test_linda_incomplete_execution.py"
+      ],
+      "next_action": "Inventory events, safe fields, sinks, access, retention and alert routing; obtain operational evidence.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-16.5.2",
+      "level": 2,
+      "status": "verified",
+      "rationale": "A failing audit sink is counted and does not change authorization or successful operations. A space that exhausts its rule-firing budget or raises a runtime error faults only itself and reports an explicit error, while other spaces keep working.",
+      "evidence": [
+        "linda/audit.py",
+        "linda/server.py",
+        "tests/test_linda_security_audit.py",
+        "tests/test_linda_incomplete_execution.py"
+      ],
+      "next_action": "Recheck when new external dependencies are added.",
+      "owner": "repository maintainer @Chuck3PointZero",
+      "review": {
+        "date": "2026-12-06",
+        "revision": "v1.0.0",
+        "reviewer": "AI-assisted review (Claude); approved by the repository maintainer on 2026-12-06",
+        "test_command": "python -m pytest -q tests/test_linda_security_audit.py tests/test_websocket_tickets.py tests/test_linda_incomplete_execution.py",
+        "test_result": "passed on CPython 3.12 Linux CI (full suite green at this revision)",
+        "deployment_artifact": "none; deployment out of scope"
+      }
+    },
+    {
+      "id": "v5.0.0-16.5.3",
+      "level": 2,
+      "status": "verified",
+      "rationale": "Incomplete or failed execution is reported as an error, never as success; pending routes error and waits are quarantined; invalid tickets and credentials fail closed.",
+      "evidence": [
+        "linda/server.py",
+        "tests/test_linda_incomplete_execution.py",
+        "tests/test_websocket_tickets.py"
+      ],
+      "next_action": "Recheck when execution or recovery paths change.",
+      "owner": "repository maintainer @Chuck3PointZero",
+      "review": {
+        "date": "2026-12-06",
+        "revision": "v1.0.0",
+        "reviewer": "AI-assisted review (Claude); approved by the repository maintainer on 2026-12-06",
+        "test_command": "python -m pytest -q tests/test_linda_security_audit.py tests/test_websocket_tickets.py tests/test_linda_incomplete_execution.py",
+        "test_result": "passed on CPython 3.12 Linux CI (full suite green at this revision)",
+        "deployment_artifact": "none; deployment out of scope"
+      }
+    },
+    {
+      "id": "v5.0.0-17.1.1",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "No WebRTC interface.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-17.2.1",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "No WebRTC interface.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-17.2.2",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "No WebRTC interface.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-17.2.3",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "No WebRTC interface.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-17.2.4",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "No WebRTC interface.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-17.3.1",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "No WebRTC interface.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    },
+    {
+      "id": "v5.0.0-17.3.2",
+      "level": 2,
+      "status": "not_applicable",
+      "rationale": "No WebRTC interface.",
+      "evidence": [
+        "docs/linda.md"
+      ],
+      "next_action": "Reassess when this feature is introduced or deployment scope expands.",
+      "owner": "repository maintainer @Chuck3PointZero"
+    }
+  ]
+}

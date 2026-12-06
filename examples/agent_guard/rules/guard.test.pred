@@ -1,0 +1,168 @@
+use vocab.*
+use procedure.{p_is_test_file}
+use sense.{paths_written_by}
+
+test "commits to main are blocked" {
+  given { Self(agent: "be-1", roles: ["backend"]) }
+  hook pre-commit {
+    ProposedCommit(agent: "be-1", branch: "main", subject: "Fix retry", body: "Because flaky.",
+                   files: ["services/retry.py"], changed_lines: 4, tree: "t0")
+  }
+  expect verdict block rule "R1a"
+  expect not fired guard.branch_pattern
+}
+
+test "branch must name one of your roles" {
+  given { Self(agent: "fe-1", roles: ["frontend"]) }
+  hook pre-commit {
+    ProposedCommit(agent: "fe-1", branch: "agent/backend/sneaky", subject: "Fix nav", body: "Why: a11y.",
+                   files: ["web/nav.ts"], changed_lines: 4, tree: "t1")
+  }
+  expect verdict block rule "R1b"
+  hook pre-commit {
+    ProposedCommit(agent: "fe-1", branch: "agent/frontend/nav-fix", subject: "Fix nav", body: "Why: a11y.",
+                   files: ["web/nav.ts"], changed_lines: 4, tree: "t1")
+  }
+  expect verdict allow
+}
+
+test "schema files are owned exclusively by backend" {
+  given { Self(agent: "fe-1", roles: ["frontend"]) }
+  hook pre-tool-use { ToolCallProposed(agent: "fe-1", tool: "edit", args: {"path": "api/schema/user.proto"}) }
+  expect verdict block rule "R0a"
+  hook pre-tool-use { ToolCallProposed(agent: "fe-1", tool: "write", args: {"path": "web/app.ts"}) }
+  expect verdict allow
+}
+
+test "a decision disappears with its event" {
+  given { Self(agent: "be-1", roles: ["backend"]) }
+  hook pre-tool-use { ToolCallProposed(agent: "be-1", tool: "edit", args: {"path": "generated/x.ts"}) }
+  expect verdict block rule "R2"
+  expect no Deny(rule: "R2")
+  expect no ProposedEdit()
+}
+
+test "schema change without a version bump is blocked; with one it escalates" {
+  given { Self(agent: "be-1", roles: ["backend"]) }
+  hook pre-commit {
+    ProposedCommit(agent: "be-1", branch: "agent/backend/user-email", subject: "Add email to User",
+                   body: "Receipts need a contact address.", files: ["api/schema/user.proto"],
+                   changed_lines: 12, tree: "t9")
+  }
+  expect verdict block rule "R3a"
+  expect output ReviewRequest(subject: "t9", role: "reviewer")
+  hook pre-commit {
+    ProposedCommit(agent: "be-1", branch: "agent/backend/user-email", subject: "Add email to User",
+                   body: "Receipts need a contact address.",
+                   files: ["api/schema/user.proto", "api/schema/version.txt"],
+                   changed_lines: 14, tree: "t10")
+  }
+  expect verdict escalate
+  expect fired decide.schema_needs_review
+}
+
+test "schema review is withdrawn when approval arrives" {
+  given {
+    Self(agent: "be-1", roles: ["backend"])
+    ProposedCommit(agent: "be-1", branch: "agent/backend/user-email", subject: "Add email to User",
+                   body: "Clients need it for receipts.",
+                   files: ["api/schema/user.proto", "api/schema/version.txt"],
+                   changed_lines: 40, tree: "t1")
+  }
+  run
+  expect RequireReview(role: "reviewer")
+  expect output ReviewRequest(subject: "t1", role: "reviewer")
+  assert Approval(subject: "t1", by: "rv-1", role: "reviewer")
+  run
+  expect retracted RequireReview(role: "reviewer")
+  expect no ReviewRequest(subject: "t1")
+  expect verdict allow
+}
+
+test "editing a schema file raises an obligation that codegen discharges" {
+  given { Self(agent: "be-1", roles: ["backend"]) }
+  hook post-tool-use { FileEdited(agent: "be-1", path: "api/schema/user.proto") }
+  expect Obligation(do: "codegen", subject: "api-clients")
+  hook pre-commit {
+    ProposedCommit(agent: "be-1", branch: "agent/backend/x", subject: "Add field", body: "Needed by billing.",
+                   files: ["api/schema/user.proto", "api/schema/version.txt"], changed_lines: 3, tree: "t3")
+  }
+  expect verdict block rule "R3c"
+  hook post-tool-use { CommandResult(agent: "be-1", cmd: "make codegen", ok: true) }
+  expect no Obligation(do: "codegen")
+  hook pre-commit {
+    ProposedCommit(agent: "be-1", branch: "agent/backend/x", subject: "Add field", body: "Needed by billing.",
+                   files: ["api/schema/user.proto", "api/schema/version.txt"], changed_lines: 3, tree: "t3")
+  }
+  expect verdict escalate
+}
+
+## Decisions about an event vanish with it, so inspect them with `given` + `run`.
+test "big diffs and long subjects only warn" {
+  given {
+    Self(agent: "be-1", roles: ["backend"])
+    ProposedCommit(agent: "be-1", branch: "agent/backend/big",
+                   subject: "Refactor the retry machinery across every service so that it is consistent",
+                   body: "One retry policy everywhere.", files: ["services/retry.py"],
+                   changed_lines: 950, tree: "t4")
+  }
+  run
+  expect verdict warn
+  expect Warn(rule: "R4")
+  expect Warn(rule: "R5a")
+  expect no Warn(rule: "R5b")
+}
+
+test "non-imperative subject is a heuristic warning" {
+  given { Self(agent: "be-1", roles: ["backend"]) }
+  hook pre-commit {
+    ProposedCommit(agent: "be-1", branch: "agent/backend/x", subject: "Fixed the retry loop",
+                   body: "It spun forever.", files: ["services/retry.py"], changed_lines: 5, tree: "t5")
+  }
+  expect verdict warn rule "R5b"
+}
+
+test "a confident 'no' becomes advice, never a block" {
+  given { Self(agent: "be-1", roles: ["backend"]) }
+  hook pre-commit {
+    ProposedCommit(agent: "be-1", branch: "agent/backend/x", subject: "Bump timeout",
+                   body: "Changed 30 to 60.", files: ["services/retry.py"], changed_lines: 1, tree: "t6")
+  }
+  expect JudgmentRequest(q: "explains_why", about: "t6")
+  judge explains_why(about: "t6") = no conf 0.93
+  run
+  expect fired judge.body_should_explain_why
+  expect Advice(about: "t6", rule: "R5c")
+  expect verdict allow
+}
+
+test "an unconfident answer is ignored; an abstention is reported" {
+  given { Self(agent: "be-1", roles: ["backend"]) }
+  judge explains_why(about: "t7") = no conf 0.55
+  run
+  expect not fired judge.body_should_explain_why
+  expect no Advice(about: "t7")
+  judge explains_why(about: "t8") abstain
+  run
+  expect fired judge.explains_why_abstained
+  expect Advice(about: "t8", why: "judgment abstained: 'explains why' not checked")
+}
+
+test "edits outside the procedure are not affected by it" {
+  given { Self(agent: "be-1", roles: ["backend"]) }
+  hook pre-tool-use { ToolCallProposed(agent: "be-1", tool: "edit", args: {"path": "tests/test_x.py"}) }
+  expect verdict allow
+  expect not fired procedure.tf_test_edit_needs_approval
+}
+
+test pred p_is_test_file {
+  p_is_test_file("tests/test_retry.py")
+  p_is_test_file("services/test_helpers.py")
+  not p_is_test_file("services/retry.py")
+}
+
+test pred paths_written_by {
+  paths_written_by("sed -i 's/a/b/' generated/x.ts") == ["generated/x.ts"]
+  paths_written_by("cp a.txt generated/b.txt && echo ok > /dev/null") == ["generated/b.txt"]
+  paths_written_by("ls -la") == []
+}

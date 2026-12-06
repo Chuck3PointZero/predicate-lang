@@ -1,0 +1,6 @@
+[project]
+name = "astar"
+
+[engine]
+focus = ["parse", "search", "report"]
+budget = 200000

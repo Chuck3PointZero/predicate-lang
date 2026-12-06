@@ -1,0 +1,61 @@
+# The circulation desk of a small library: books, members, loans and holds.
+module loans
+
+template Book: state, input   { isbn: str; title: str; key (isbn) }
+template Member: state, input { id: str; name: str; key (id) }
+template Loan: state, input   { isbn: str; member: str; due: int }
+template Hold: state, input   { isbn: str; member: str; since: int }
+template Today: state, input  { day: int }
+
+## Something that happens at the desk: a book comes back.
+template Returned: event, input { isbn: str }
+
+## Derived facts: true exactly while their conditions hold.
+template OnShelf: state { isbn: str }
+template Overdue: state { isbn: str; member: str; days: int }
+
+## A decision the desk has made, and keeps.
+template Offer: state, output { isbn: str; member: str }
+
+const GRACE: int = 3
+
+## The fine for a loan this many days late.
+fn fine(days: int) -> int = if days <= GRACE then 0 else min(20, days - GRACE)
+
+rule on_shelf
+when
+  Book(isbn: b)
+  not Loan(isbn: b)
+  not Offer(isbn: b)
+then
+  assert OnShelf(isbn: b)
+end
+
+rule overdue
+when
+  Loan(isbn: b, member: m, due: d)
+  Today(day: t)
+  check t > d
+then
+  assert Overdue(isbn: b, member: m, days: t - d)
+end
+
+rule returned
+  salience sense
+when
+  Returned(isbn: b)
+  l = Loan(isbn: b)
+then
+  retract l
+end
+
+## A book on the shelf goes to whoever has held it longest.
+rule offer
+when
+  OnShelf(isbn: b)
+  h = Hold(isbn: b, member: m, since: s)
+  not Hold(isbn: b, since: < s)
+then
+  retract h
+  assert Offer(isbn: b, member: m) keep
+end

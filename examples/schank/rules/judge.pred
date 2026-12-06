@@ -1,0 +1,43 @@
+## Fuzzy gap-filling. "John ordered and left" may be a narrative omission (he paid, the
+## story didn't say) rather than a real failure. A model may say so, as advice only:
+## it never retracts the Deviation (P0410) and never changes a verdict.
+module judge
+use vocab.*
+
+judgment omitted_not_failed @id(S9): yesno {
+  question    "In this story, was the missing step most likely done but not mentioned?"
+  state       { story: str; action: str; missing: str; why: str }
+  backend     "default"
+  calibration "cal/omitted_not_failed.json"
+  abstain     note
+  may_block   false
+}
+
+rule ask_omitted @id(S9)
+  salience advice
+when
+  d = Deviation(story: s, kind: "missing_precondition", action: a, expected: b)
+  let k = deviation_key(s, a, b)
+then
+  ask omitted_not_failed(about: k, state: {"story": s, "action": a, "missing": b, "why": d.why})
+end
+
+rule omitted_advice @id(S9)
+  salience advice
+when
+  Deviation(story: s, kind: "missing_precondition", action: a, expected: b)
+  let k = deviation_key(s, a, b)
+  judged omitted_not_failed(about: k) == yes
+then
+  assert Advice(about: s, rule: "S9", why: "'{b}' was probably done but not told (judgment, advisory)") keep
+end
+
+rule omitted_abstained @id(S9)
+  salience advice
+when
+  Deviation(story: s, kind: "missing_precondition", action: a, expected: b)
+  let k = deviation_key(s, a, b)
+  abstained omitted_not_failed(about: k)
+then
+  assert Advice(about: s, rule: "S9", why: "judgment abstained: '{b}' omission not assessed") keep
+end

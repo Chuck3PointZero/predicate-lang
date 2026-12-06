@@ -1,0 +1,90 @@
+# Phase 4: depth-first branch and bound, seeded with the 2-opt tour as the upper bound.
+#
+#   expand : a partial tour is replaced by its children whose bounds can still beat the
+#            incumbent. The `recency` strategy fires the newest activation first, so the
+#            search is depth-first with no selection logic at all; children are asserted
+#            worst-first so the most promising one is explored next. (A best-first variant
+#            needs `not Partial(bound: < b)`, whose cost grows with the open list.)
+#   prune  : when the incumbent improves, open partials that can no longer beat it go
+#   finish : a complete tour that beats the incumbent replaces it
+#
+# When no partial tours remain, the incumbent is optimal.
+#
+# No search rule matches the Stats counter. If `expand` matched it, every `modify` of
+# Stats would rebuild every open partial's activation with Stats as its newest fact:
+# all activations would tie on recency, the depth-first order would be lost, and the open
+# list would balloon. The search rules emit a unique Counted marker instead, and one
+# small rule folds the markers into Stats.
+module exact (strategy: recency)
+use vocab.*
+
+rule seed
+  salience sense
+when
+  Metric(m: m, n: n)
+  Incumbent(cost: best)
+  not ExactStarted()
+then
+  assert ExactStarted() keep
+  assert Stats(expanded: 0, pruned: 0) keep
+  assert Partial(path: [0], depth: 1, cost: 0, bound: lower_bound(m, [0], 0, n)) keep
+end
+
+rule prune
+  salience guard
+when
+  Incumbent(cost: best)
+  p = Partial(path: path, bound: b)
+  check b >= best
+then
+  retract p
+  assert Counted(kind: "pruned", path: path) keep
+end
+
+rule count_expanded
+  salience sense
+when
+  c = Counted(kind: "expanded")
+  s = Stats(expanded: e)
+then
+  retract c
+  modify s(expanded: e + 1)
+end
+
+rule count_pruned
+  salience sense
+when
+  c = Counted(kind: "pruned")
+  s = Stats(pruned: k)
+then
+  retract c
+  modify s(pruned: k + 1)
+end
+
+rule finish
+  salience guard
+when
+  Metric(m: m, n: n)
+  inc = Incumbent(cost: best)
+  p = Partial(path: path, depth: n, cost: cost)
+then
+  retract p
+  if cost + m[last(path)][0] < best {
+    modify inc(order: path, cost: cost + m[last(path)][0], source: "branch and bound")
+  }
+end
+
+rule expand
+  salience procedure
+when
+  Metric(m: m, n: n)
+  Incumbent(cost: best)
+  p = Partial(path: path, depth: d, cost: cost)
+  check d < n
+then
+  retract p
+  assert Counted(kind: "expanded", path: path) keep
+  for kid in worst_first(children(m, path, cost, n, best)) {
+    assert Partial(path: path + [kid[0]], depth: d + 1, cost: kid[1], bound: kid[2]) keep
+  }
+end

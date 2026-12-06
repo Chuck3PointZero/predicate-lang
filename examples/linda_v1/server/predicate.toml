@@ -1,0 +1,6 @@
+[project]
+name = "linda_server_v1"
+
+[engine]
+focus = ["space"]
+budget = 100000

@@ -1,0 +1,461 @@
+CASE order-1 all -
+STATS 9     1.0     1.0         19         11     0.000      0.004
+PLANS 9
+PLAN 1.0 | !use a c e
+PLAN 1.0 | !use a c f
+PLAN 1.0 | !use a d e
+PLAN 1.0 | !use a d f
+PLAN 1.0 | !use b c e
+PLAN 1.0 | !use b c f
+PLAN 1.0 | !use b d e
+PLAN 1.0 | !use b d f
+PLAN 1.0 | !use2 b d
+CASE order-1 first -
+STATS 1     1.0     1.0          3          9     0.000      0.000
+PLANS 1
+PLAN 1.0 | !use a c e
+CASE order-2 all -
+STATS 45     2.0     2.0        109         74     0.001      0.000
+PLANS 45
+PLAN 2.0 | !use a c e ; !use b d e
+PLAN 2.0 | !use a c e ; !use b d f
+PLAN 2.0 | !use a c e ; !use b c e
+PLAN 2.0 | !use a c e ; !use b c f
+PLAN 2.0 | !use a c e ; !use2 b c
+PLAN 2.0 | !use a c f ; !use b d e
+PLAN 2.0 | !use a c f ; !use b d f
+PLAN 2.0 | !use a c f ; !use b c e
+PLAN 2.0 | !use a c f ; !use b c f
+PLAN 2.0 | !use a c f ; !use2 b c
+PLAN 2.0 | !use a d e ; !use b c e
+PLAN 2.0 | !use a d e ; !use b c f
+PLAN 2.0 | !use a d e ; !use b d e
+PLAN 2.0 | !use a d e ; !use b d f
+PLAN 2.0 | !use a d e ; !use2 b d
+PLAN 2.0 | !use a d f ; !use b c e
+PLAN 2.0 | !use a d f ; !use b c f
+PLAN 2.0 | !use a d f ; !use b d e
+PLAN 2.0 | !use a d f ; !use b d f
+PLAN 2.0 | !use a d f ; !use2 b d
+PLAN 2.0 | !use b c e ; !use a d e
+PLAN 2.0 | !use b c e ; !use a d f
+PLAN 2.0 | !use b c e ; !use a c e
+PLAN 2.0 | !use b c e ; !use a c f
+PLAN 2.0 | !use b c e ; !use2 a c
+PLAN 2.0 | !use b c f ; !use a d e
+PLAN 2.0 | !use b c f ; !use a d f
+PLAN 2.0 | !use b c f ; !use a c e
+PLAN 2.0 | !use b c f ; !use a c f
+PLAN 2.0 | !use b c f ; !use2 a c
+PLAN 2.0 | !use b d e ; !use a c e
+PLAN 2.0 | !use b d e ; !use a c f
+PLAN 2.0 | !use b d e ; !use a d e
+PLAN 2.0 | !use b d e ; !use a d f
+PLAN 2.0 | !use b d e ; !use2 a d
+PLAN 2.0 | !use b d f ; !use a c e
+PLAN 2.0 | !use b d f ; !use a c f
+PLAN 2.0 | !use b d f ; !use a d e
+PLAN 2.0 | !use b d f ; !use a d f
+PLAN 2.0 | !use b d f ; !use2 a d
+PLAN 2.0 | !use2 b d ; !use a c e
+PLAN 2.0 | !use2 b d ; !use a c f
+PLAN 2.0 | !use2 b d ; !use a d e
+PLAN 2.0 | !use2 b d ; !use a d f
+PLAN 2.0 | !use2 b d ; !use2 a d
+CASE order-2 first -
+STATS 1     2.0     2.0          5         14     0.000      0.000
+PLANS 1
+PLAN 2.0 | !use a c e ; !use b d e
+CASE add-1 all -
+STATS 4     2.0     2.0         11          1     0.000      0.000
+PLANS 4
+PLAN 2.0 | !make ; !note 0
+PLAN 2.0 | !make ; !note 2
+PLAN 2.0 | !make ; !note 3
+PLAN 2.0 | !make ; !note 1
+CASE add-1 first -
+STATS 1     2.0     2.0          5          1     0.000      0.000
+PLANS 1
+PLAN 2.0 | !make ; !note 0
+CASE add-2 all -
+STATS 2     2.0     2.0          7          1     0.000      0.000
+PLANS 2
+PLAN 2.0 | !bump ; !note 2
+PLAN 2.0 | !bump ; !note 0
+CASE add-2 first -
+STATS 1     2.0     2.0          5          1     0.000      0.000
+PLANS 1
+PLAN 2.0 | !bump ; !note 2
+CASE p1 all -
+STATS 3     4.0     4.0         15          5     0.000      0.000
+PLANS 3
+PLAN 4.0 | !a1 smurf ; !b1 smurf ; !a2 smurf ; !b2 smurf
+PLAN 4.0 | !a1 smurf ; !b1 smurf ; !b2 smurf ; !a2 smurf
+PLAN 4.0 | !a2 smurf ; !a1 smurf ; !b1 smurf ; !b2 smurf
+CASE p1 first -
+STATS 1     4.0     4.0          7          2     0.000      0.000
+PLANS 1
+PLAN 4.0 | !a1 smurf ; !b1 smurf ; !a2 smurf ; !b2 smurf
+CASE p2 all -
+STATS 3     4.0     4.0         19          5     0.000      0.000
+PLANS 3
+PLAN 4.0 | !a1 smurf ; !b1 smurf ; !a2 smurf ; !b2 smurf
+PLAN 4.0 | !a1 smurf ; !b1 smurf ; !b2 smurf ; !a2 smurf
+PLAN 4.0 | !a2 smurf ; !a1 smurf ; !b1 smurf ; !b2 smurf
+CASE p2 first -
+STATS 1     4.0     4.0          7          1     0.000      0.000
+PLANS 1
+PLAN 4.0 | !a1 smurf ; !b1 smurf ; !a2 smurf ; !b2 smurf
+CASE p3 all -
+STATS 9     4.0     4.0         31          5     0.000      0.000
+PLANS 9
+PLAN 4.0 | !a1 smurf ; !b1 smurf ; !a2 smurf ; !b2 smurf
+PLAN 4.0 | !a1 smurf ; !b1 smurf ; !b2 smurf ; !a2 smurf
+PLAN 4.0 | !a2 smurf ; !a1 smurf ; !b1 smurf ; !b2 smurf
+PLAN 4.0 | !b1 smurf ; !a1 smurf ; !a2 smurf ; !b2 smurf
+PLAN 4.0 | !b1 smurf ; !a1 smurf ; !b2 smurf ; !a2 smurf
+PLAN 4.0 | !b1 smurf ; !a2 smurf ; !a1 smurf ; !b2 smurf
+PLAN 4.0 | !b1 smurf ; !a2 smurf ; !b2 smurf ; !a1 smurf
+PLAN 4.0 | !b1 smurf ; !b2 smurf ; !a1 smurf ; !a2 smurf
+PLAN 4.0 | !b1 smurf ; !b2 smurf ; !a2 smurf ; !a1 smurf
+CASE p3 first -
+STATS 1     4.0     4.0          7          2     0.000      0.000
+PLANS 1
+PLAN 4.0 | !a1 smurf ; !b1 smurf ; !a2 smurf ; !b2 smurf
+CASE nested-1 all -
+STATS 18     5.0     5.0         87          0     0.000      0.000
+PLANS 18
+PLAN 5.0 | !a ; !c ; !b ; !d ; !e
+PLAN 5.0 | !a ; !c ; !d ; !b ; !e
+PLAN 5.0 | !a ; !d ; !b ; !c ; !e
+PLAN 5.0 | !a ; !d ; !c ; !b ; !e
+PLAN 5.0 | !a ; !d ; !b ; !c ; !e
+PLAN 5.0 | !a ; !d ; !c ; !b ; !e
+PLAN 5.0 | !a ; !b ; !c ; !d ; !e
+PLAN 5.0 | !a ; !b ; !d ; !c ; !e
+PLAN 5.0 | !a ; !b ; !d ; !c ; !e
+PLAN 5.0 | !c ; !a ; !d ; !b ; !e
+PLAN 5.0 | !c ; !a ; !b ; !d ; !e
+PLAN 5.0 | !c ; !d ; !a ; !b ; !e
+PLAN 5.0 | !d ; !a ; !c ; !b ; !e
+PLAN 5.0 | !d ; !a ; !b ; !c ; !e
+PLAN 5.0 | !d ; !c ; !a ; !b ; !e
+PLAN 5.0 | !d ; !a ; !c ; !b ; !e
+PLAN 5.0 | !d ; !a ; !b ; !c ; !e
+PLAN 5.0 | !d ; !c ; !a ; !b ; !e
+CASE nested-1 first -
+STATS 1     5.0     5.0          9          0     0.000      0.004
+PLANS 1
+PLAN 5.0 | !a ; !c ; !b ; !d ; !e
+CASE nested-2 all -
+STATS 3     3.0     3.0         11          0     0.000      0.000
+PLANS 3
+PLAN 3.0 | !a ; !e ; !b
+PLAN 3.0 | !a ; !b ; !e
+PLAN 3.0 | !e ; !a ; !b
+CASE nested-2 first -
+STATS 1     3.0     3.0          5          0     0.000      0.000
+PLANS 1
+PLAN 3.0 | !a ; !e ; !b
+CASE failing-1 all -
+STATS 1     2.0     2.0          5          2     0.000      0.000
+PLANS 1
+PLAN 2.0 | !q ; !p
+CASE failing-1 first -
+STATS 1     2.0     2.0          5          2     0.000      0.000
+PLANS 1
+PLAN 2.0 | !q ; !p
+CASE failing-2 all -
+STATS 2     3.0     3.0          9          6     0.000      0.000
+PLANS 2
+PLAN 3.0 | !q ; !p ; !r
+PLAN 3.0 | !q ; !r ; !p
+CASE failing-2 first -
+STATS 1     3.0     3.0          6          3     0.000      0.000
+PLANS 1
+PLAN 3.0 | !q ; !p ; !r
+CASE empties-1 all -
+STATS 1     2.0     2.0          6          0     0.000      0.004
+PLANS 1
+PLAN 2.0 | !a ; !b
+CASE empties-1 first -
+STATS 1     2.0     2.0          6          0     0.000      0.000
+PLANS 1
+PLAN 2.0 | !a ; !b
+CASE empties-2 all -
+STATS 1     1.0     1.0          5          0     0.000      0.000
+PLANS 1
+PLAN 1.0 | !a
+CASE empties-2 first -
+STATS 1     1.0     1.0          5          0     0.000      0.000
+PLANS 1
+PLAN 1.0 | !a
+CASE empties-3 all -
+STATS 1       0       0          3          0     0.000      0.000
+PLANS 1
+PLAN 0 | 
+CASE empties-3 first -
+STATS 1       0       0          3          0     0.000      0.000
+PLANS 1
+PLAN 0 | 
+CASE costs-1 all -
+STATS 1     7.5     7.5          4          0     0.000      0.000
+PLANS 1
+PLAN 7.5 | !cheap ; !dear
+CASE costs-1 first -
+STATS 1     7.5     7.5          4          0     0.000      0.000
+PLANS 1
+PLAN 7.5 | !cheap ; !dear
+CASE imm-1 all -
+STATS 30     5.0     5.0        130          0     0.000      0.000
+PLANS 30
+PLAN 5.0 | !a1 ; !b1 ; !c1 ; !a2 ; !b2
+PLAN 5.0 | !a1 ; !b1 ; !c1 ; !b2 ; !a2
+PLAN 5.0 | !a1 ; !b1 ; !a2 ; !c1 ; !b2
+PLAN 5.0 | !a1 ; !b1 ; !a2 ; !b2 ; !c1
+PLAN 5.0 | !a1 ; !b1 ; !b2 ; !c1 ; !a2
+PLAN 5.0 | !a1 ; !b1 ; !b2 ; !a2 ; !c1
+PLAN 5.0 | !a1 ; !c1 ; !b1 ; !a2 ; !b2
+PLAN 5.0 | !a1 ; !c1 ; !b1 ; !b2 ; !a2
+PLAN 5.0 | !a1 ; !c1 ; !a2 ; !b1 ; !b2
+PLAN 5.0 | !a1 ; !a2 ; !b1 ; !c1 ; !b2
+PLAN 5.0 | !a1 ; !a2 ; !b1 ; !b2 ; !c1
+PLAN 5.0 | !a1 ; !a2 ; !c1 ; !b1 ; !b2
+PLAN 5.0 | !b1 ; !a1 ; !c1 ; !b2 ; !a2
+PLAN 5.0 | !b1 ; !a1 ; !c1 ; !a2 ; !b2
+PLAN 5.0 | !b1 ; !a1 ; !b2 ; !c1 ; !a2
+PLAN 5.0 | !b1 ; !a1 ; !b2 ; !a2 ; !c1
+PLAN 5.0 | !b1 ; !a1 ; !a2 ; !c1 ; !b2
+PLAN 5.0 | !b1 ; !a1 ; !a2 ; !b2 ; !c1
+PLAN 5.0 | !b1 ; !c1 ; !a1 ; !b2 ; !a2
+PLAN 5.0 | !b1 ; !c1 ; !a1 ; !a2 ; !b2
+PLAN 5.0 | !b1 ; !c1 ; !b2 ; !a1 ; !a2
+PLAN 5.0 | !b1 ; !b2 ; !a1 ; !c1 ; !a2
+PLAN 5.0 | !b1 ; !b2 ; !a1 ; !a2 ; !c1
+PLAN 5.0 | !b1 ; !b2 ; !c1 ; !a1 ; !a2
+PLAN 5.0 | !c1 ; !a1 ; !b1 ; !a2 ; !b2
+PLAN 5.0 | !c1 ; !a1 ; !b1 ; !b2 ; !a2
+PLAN 5.0 | !c1 ; !a1 ; !a2 ; !b1 ; !b2
+PLAN 5.0 | !c1 ; !b1 ; !a1 ; !b2 ; !a2
+PLAN 5.0 | !c1 ; !b1 ; !a1 ; !a2 ; !b2
+PLAN 5.0 | !c1 ; !b1 ; !b2 ; !a1 ; !a2
+CASE imm-1 first -
+STATS 1     5.0     5.0         10          0     0.000      0.000
+PLANS 1
+PLAN 5.0 | !a1 ; !b1 ; !c1 ; !a2 ; !b2
+CASE test-immediate all -
+STATS 1     2.0     2.0          6          2     0.000      0.000
+PLANS 1
+PLAN 2.0 | 
+CASE test-immediate first -
+STATS 1     2.0     2.0          6          2     0.000      0.000
+PLANS 1
+PLAN 2.0 | 
+CASE test-immediate-2 all -
+STATS 1     2.0     2.0          6          2     0.000      0.000
+PLANS 1
+PLAN 2.0 | 
+CASE test-immediate-2 first -
+STATS 1     2.0     2.0          5          1     0.000      0.000
+PLANS 1
+PLAN 2.0 | 
+CASE prot-1 all -
+STATS 1     4.0     4.0          6          3     0.000      0.000
+PLANS 1
+PLAN 4.0 | !protect-x ; !use ; !release-x ; !spoil
+CASE prot-1 first -
+STATS 1     4.0     4.0          6          3     0.000      0.000
+PLANS 1
+PLAN 4.0 | !protect-x ; !use ; !release-x ; !spoil
+CASE prot-2 all -
+STATS 0       -       -          3          3     0.000      0.000
+PLANS 0
+CASE prot-2 first -
+STATS 0       -       -          3          3     0.000      0.000
+PLANS 0
+CASE prot-3 all -
+STATS 0       -       -          3          3     0.000      0.000
+PLANS 0
+CASE prot-3 first -
+STATS 0       -       -          3          3     0.000      0.000
+PLANS 0
+CASE prot-4 all -
+STATS 0       -       -          3          6     0.000      0.000
+PLANS 0
+CASE prot-4 first -
+STATS 0       -       -          3          6     0.000      0.000
+PLANS 0
+CASE prot-5 all -
+STATS 1     3.0     3.0          5          4     0.000      0.000
+PLANS 1
+PLAN 3.0 | !protect-not-x ; !release-not-x ; !make-x
+CASE prot-5 first -
+STATS 1     3.0     3.0          5          4     0.000      0.000
+PLANS 1
+PLAN 3.0 | !protect-not-x ; !release-not-x ; !make-x
+CASE prot-6 all -
+STATS 0       -       -          5          7     0.000      0.000
+PLANS 0
+CASE prot-6 first -
+STATS 0       -       -          5          7     0.000      0.000
+PLANS 0
+CASE dup-1 all -
+STATS 6     4.0     4.0         21          0     0.000      0.000
+PLANS 6
+PLAN 4.0 | !a ; !a ; !b ; !c
+PLAN 4.0 | !a ; !a ; !c ; !b
+PLAN 4.0 | !a ; !b ; !a ; !c
+PLAN 4.0 | !a ; !a ; !c ; !b
+PLAN 4.0 | !a ; !a ; !b ; !c
+PLAN 4.0 | !a ; !c ; !a ; !b
+CASE dup-1 first -
+STATS 1     4.0     4.0          6          0     0.000      0.000
+PLANS 1
+PLAN 4.0 | !a ; !a ; !b ; !c
+CASE dup2-1 all -
+STATS 10     5.0     5.0         36          0     0.000      0.000
+PLANS 10
+PLAN 5.0 | !z ; !a ; !a ; !b ; !c
+PLAN 5.0 | !z ; !a ; !a ; !c ; !b
+PLAN 5.0 | !z ; !a ; !b ; !a ; !c
+PLAN 5.0 | !z ; !a ; !a ; !b ; !c
+PLAN 5.0 | !z ; !a ; !a ; !c ; !b
+PLAN 5.0 | !z ; !a ; !b ; !a ; !c
+PLAN 5.0 | !a ; !z ; !c ; !a ; !b
+PLAN 5.0 | !a ; !z ; !a ; !c ; !b
+PLAN 5.0 | !a ; !z ; !a ; !b ; !c
+PLAN 5.0 | !a ; !c ; !z ; !a ; !b
+CASE dup2-1 first -
+STATS 1     5.0     5.0          7          0     0.000      0.000
+PLANS 1
+PLAN 5.0 | !z ; !a ; !a ; !b ; !c
+CASE logic-or all -
+STATS 3     1.0     1.0          7          3     0.000      0.000
+PLANS 3
+PLAN 1.0 | !n 2
+PLAN 1.0 | !n 1
+PLAN 1.0 | !n 3
+CASE logic-or first -
+STATS 1     1.0     1.0          3          3     0.000      0.000
+PLANS 1
+PLAN 1.0 | !n 2
+CASE logic-not all -
+STATS 1     1.0     1.0          3          6     0.000      0.000
+PLANS 1
+PLAN 1.0 | !n 2
+CASE logic-not first -
+STATS 1     1.0     1.0          3          6     0.000      0.000
+PLANS 1
+PLAN 1.0 | !n 2
+CASE logic-forall-yes all -
+STATS 1     1.0     1.0          3          4     0.000      0.000
+PLANS 1
+PLAN 1.0 | !ok
+CASE logic-forall-yes first -
+STATS 1     1.0     1.0          3          4     0.000      0.000
+PLANS 1
+PLAN 1.0 | !ok
+CASE logic-forall-no all -
+STATS 0       -       -          1          4     0.000      0.000
+PLANS 0
+CASE logic-forall-no first -
+STATS 0       -       -          1          4     0.000      0.000
+PLANS 0
+CASE logic-forall-empty all -
+STATS 1     1.0     1.0          3          2     0.000      0.000
+PLANS 1
+PLAN 1.0 | !ok
+CASE logic-forall-empty first -
+STATS 1     1.0     1.0          3          2     0.000      0.000
+PLANS 1
+PLAN 1.0 | !ok
+CASE logic-forall-pick all -
+STATS 2     1.0     1.0          5          8     0.000      0.000
+PLANS 2
+PLAN 1.0 | !n 4
+PLAN 1.0 | !n 5
+CASE logic-forall-pick first -
+STATS 1     1.0     1.0          3          8     0.000      0.004
+PLANS 1
+PLAN 1.0 | !n 4
+CASE force-immediate all -
+STATS 12     6.0     6.0         71         27     0.000      0.000
+PLANS 12
+PLAN 6.0 | !a1 ; !c1 ; !a2 ; !c2 ; !b1 ; !d1
+PLAN 6.0 | !a1 ; !c1 ; !a2 ; !c2 ; !d1 ; !b1
+PLAN 6.0 | !a1 ; !c1 ; !a2 ; !b1 ; !c2 ; !d1
+PLAN 6.0 | !a1 ; !c1 ; !c2 ; !a2 ; !d1 ; !b1
+PLAN 6.0 | !a1 ; !c1 ; !c2 ; !a2 ; !b1 ; !d1
+PLAN 6.0 | !a1 ; !c1 ; !c2 ; !d1 ; !a2 ; !b1
+PLAN 6.0 | !c1 ; !a1 ; !c2 ; !a2 ; !d1 ; !b1
+PLAN 6.0 | !c1 ; !a1 ; !c2 ; !a2 ; !b1 ; !d1
+PLAN 6.0 | !c1 ; !a1 ; !c2 ; !d1 ; !a2 ; !b1
+PLAN 6.0 | !c1 ; !a1 ; !a2 ; !c2 ; !b1 ; !d1
+PLAN 6.0 | !c1 ; !a1 ; !a2 ; !c2 ; !d1 ; !b1
+PLAN 6.0 | !c1 ; !a1 ; !a2 ; !b1 ; !c2 ; !d1
+CASE force-immediate first -
+STATS 1     6.0     6.0         12          4     0.000      0.000
+PLANS 1
+PLAN 6.0 | !a1 ; !c1 ; !a2 ; !c2 ; !b1 ; !d1
+CASE sort-p1 all -
+STATS 3     1.0     1.0          7          1     0.000      0.000
+PLANS 3
+PLAN 1.0 | !a1 1
+PLAN 1.0 | !a1 3
+PLAN 1.0 | !a1 -2
+CASE sort-p1 first -
+STATS 1     1.0     1.0          3          1     0.000      0.000
+PLANS 1
+PLAN 1.0 | !a1 1
+CASE sort-p2 all -
+STATS 3     1.0     1.0          7          1     0.000      0.000
+PLANS 3
+PLAN 1.0 | !b1 -2
+PLAN 1.0 | !b1 1
+PLAN 1.0 | !b1 3
+CASE sort-p2 first -
+STATS 1     1.0     1.0          3          1     0.000      0.000
+PLANS 1
+PLAN 1.0 | !b1 -2
+CASE sort-p2-reverse all -
+STATS 3     1.0     1.0          7          1     0.000      0.000
+PLANS 3
+PLAN 1.0 | !b1 3
+PLAN 1.0 | !b1 1
+PLAN 1.0 | !b1 -2
+CASE sort-p2-reverse first -
+STATS 1     1.0     1.0          3          1     0.000      0.000
+PLANS 1
+PLAN 1.0 | !b1 3
+CASE sort-p3 all -
+STATS 3     1.0     1.0          7          1     0.000      0.000
+PLANS 3
+PLAN 1.0 | !b1 3
+PLAN 1.0 | !b1 -2
+PLAN 1.0 | !b1 1
+CASE sort-p3 first -
+STATS 1     1.0     1.0          3          1     0.000      0.000
+PLANS 1
+PLAN 1.0 | !b1 3
+CASE sort-p4 all -
+ERROR The variable PREFERRED is unbound.
+CASE sort-p4 first -
+ERROR The variable PREFERRED is unbound.
+CASE sort-p5 all -
+STATS 3     1.0     1.0          7          8     0.000      0.000
+PLANS 3
+PLAN 1.0 | !b1 1
+PLAN 1.0 | !b1 -2
+PLAN 1.0 | !b1 3
+CASE sort-p5 first -
+STATS 1     1.0     1.0          3          8     0.000      0.000
+PLANS 1
+PLAN 1.0 | !b1 1
+CASE unbound-1 all -
+STATS 1     1.0     1.0          4          5     0.000      0.000
+PLANS 1
+PLAN 1.0 | !a1 3 7 8 10
+CASE unbound-1 first -
+STATS 1     1.0     1.0          3          4     0.000      0.000
+PLANS 1
+PLAN 1.0 | !a1 3 7 8 10

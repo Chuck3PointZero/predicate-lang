@@ -1,0 +1,77 @@
+# Tuple fields and pattern matching.
+#
+# A field is a (kind, text) pair, so a tuple of mixed types fits one typed list:
+#   ("int", "42")   ("str", "task")   ("float", "1.5")   ("bool", "true")
+# In a pattern, a formal matches any field of its kind:
+#   ("?int", "")   ("?str", "")   ("?float", "")   ("?bool", "")   ("?any", "")
+# In an eval request, ("eval", "fib") is computed by the server (evalfns.pred).
+module fields
+
+fn is_formal(f: tuple[str, str]) -> bool = starts_with(f.0, "?")
+
+fn field_matches(p: tuple[str, str], f: tuple[str, str]) -> bool =
+  if p.0 == "?any" then true
+  else if is_formal(p) then p.0 == "?" + f.0
+  else p == f
+
+fn tuple_matches(pattern: list[tuple[str, str]], fields: list[tuple[str, str]]) -> bool =
+  len(pattern) == len(fields)
+  and all(field_matches(pattern[i], fields[i]) for i in range(len(pattern)))
+
+## The index key of a tuple or pattern: its first field when that is a value ("str:task"),
+## "" when the pattern starts with a formal or is empty. Rules join on (arity, head), which
+## the engine hashes, so a request only meets tuples that could match it; `tuple_matches`
+## then checks the remaining fields.
+fn head_key(fields: list[tuple[str, str]]) -> str =
+  if len(fields) > 0 and not is_formal(fields[0]) then fields[0].0 + ":" + fields[0].1 else ""
+
+const KINDS: list[str] = ["int", "str", "float", "bool"]
+
+## A tuple that can be stored: every field is a value of a known kind (no formals, no
+## unevaluated eval fields, no eval errors).
+fn concrete(fields: list[tuple[str, str]]) -> bool =
+  len(fields) > 0 and all(f.0 in KINDS for f in fields)
+
+## A pattern: every field is a value or a formal of a known kind (or ?any).
+fn valid_pattern(pattern: list[tuple[str, str]]) -> bool =
+  len(pattern) > 0
+  and all(f.0 in KINDS or f.0 == "?any" or (is_formal(f) and slice_kind(f.0) in KINDS)
+          for f in pattern)
+
+fn slice_kind(formal: str) -> str = fold(range(1, len(formal)), "", (acc, i) => acc + formal[i])
+
+test pred field_matches {
+  field_matches(("int", "1"), ("int", "1"))
+  not field_matches(("int", "1"), ("int", "2"))
+  field_matches(("?int", ""), ("int", "7"))
+  not field_matches(("?int", ""), ("str", "7"))
+  field_matches(("?any", ""), ("bool", "true"))
+}
+
+test pred head_key {
+  head_key([("str", "task"), ("?int", "")]) == "str:task"
+  head_key([("int", "3")]) == "int:3"
+  head_key([("?str", ""), ("int", "1")]) == ""
+  head_key([("?any", "")]) == ""
+  head_key([]) == ""
+}
+
+test pred tuple_matches {
+  tuple_matches([("str", "task"), ("?int", "")], [("str", "task"), ("int", "3")])
+  not tuple_matches([("str", "task"), ("?int", "")], [("str", "task"), ("int", "3"), ("int", "4")])
+  not tuple_matches([("str", "task"), ("?int", "")], [("str", "done"), ("int", "3")])
+}
+
+test pred concrete {
+  concrete([("str", "a"), ("int", "1")])
+  not concrete([("str", "a"), ("?int", "")])
+  not concrete([("eval", "fib")])
+  not concrete([])
+  not concrete([("error", "boom")])
+}
+
+test pred valid_pattern {
+  valid_pattern([("str", "a"), ("?int", ""), ("?any", "")])
+  not valid_pattern([("?widget", "")])
+  not valid_pattern([("eval", "fib")])
+}

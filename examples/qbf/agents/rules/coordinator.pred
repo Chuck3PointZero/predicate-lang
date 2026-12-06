@@ -1,0 +1,101 @@
+# The Coordinator: publishes the instance, and turns a checked proof into the answer.
+#
+# A searcher that finishes writes ("result.<P>", P, value, proof id). The answer is
+# given only when the Checker has confirmed that proof's final lemma, which must be
+# empty, and the value is read off the lemma's kind (an empty clause is FALSE, an
+# empty cube TRUE), not taken from the searcher's word.
+module coordinator (strategy: recency)
+use vocab.*
+
+template Problem: state, input { nvars: int; nclauses: int; quants: str; blocks: str }
+template MClause: state, input { i: int; lits: str }
+template Searcher: state, input { name: str }
+
+template Published: state { i: int }
+template Result: state { producer: str; value: str; lemma: str }
+template Confirmed: state { id: str; kind: str }          ## confirmed empty lemmas only
+template Answer: state, output { value: str; producer: str; lemma: str }
+
+rule coordinator_start
+  salience sense
+when
+  Role(name: "coordinator")
+  Problem(nvars: n, nclauses: m, quants: qs, blocks: bs)
+  not Started(role: "coordinator")
+then
+  assert Started(role: "coordinator") keep
+  assert Op(tag: "claim", op: "claim", fields: [s_f("formula")]) keep
+  assert Op(tag: "claim", op: "claim", fields: [s_f("clause.m")]) keep
+  assert Op(tag: "claim", op: "claim", fields: [s_f("answer")]) keep
+  assert Op(tag: "claim", op: "claim", fields: [s_f("stop")]) keep
+  assert Op(tag: "formula", op: "out", fields: [s_f("formula"), i_f(n), i_f(m), s_f(qs), s_f(bs)]) keep
+  ## only empty lemmas can end the game: subscribe to those confirmations alone
+  assert Op(tag: "sub", op: "event", lease: FOREVER,
+            fields: [s_f("ok"), any_s(), any_s(), any_s(), s_f("")]) keep
+end
+
+rule publish_clause
+  salience procedure
+when
+  Started(role: "coordinator")
+  MClause(i: i, lits: ls)
+  not Published(i: i)
+then
+  assert Published(i: i) keep
+  assert Op(tag: "clause", op: "out", fields: [s_f("clause.m"), i_f(i), s_f(ls)]) keep
+end
+
+rule watch_searcher
+  salience sense
+when
+  Started(role: "coordinator")
+  Searcher(name: s)
+then
+  assert Op(tag: "sub", op: "event", lease: FOREVER,
+            fields: [s_f("result." + s), any_s(), any_s(), any_s()]) keep
+end
+
+rule got_result
+  salience sense
+when
+  e = Event(fields: f)
+  check starts_with(head(f), "result.")
+  Role(name: "coordinator")
+then
+  retract e
+  assert Result(producer: f[1].1, value: f[2].1, lemma: f[3].1) keep
+end
+
+rule got_confirmation
+  salience sense
+when
+  e = Event(fields: f)
+  check head(f) == "ok"
+  Role(name: "coordinator")
+then
+  retract e
+  assert Confirmed(id: f[2].1, kind: f[3].1) keep
+end
+
+rule answer
+  salience guard
+when
+  Result(producer: p, value: v, lemma: l)
+  Confirmed(id: l, kind: k)
+  check v == (if k == "clause" then "FALSE" else "TRUE")
+  not Answer()
+then
+  assert Answer(value: v, producer: p, lemma: l) keep
+  assert Op(tag: "answer", op: "out", fields: [s_f("answer"), s_f(v), s_f(p), s_f(l)]) keep
+  assert Op(tag: "stop", op: "out", fields: [s_f("stop")]) keep
+end
+
+rule answer_disagrees
+  salience guard
+when
+  Result(producer: p, value: v, lemma: l)
+  Confirmed(id: l, kind: k)
+  check v != (if k == "clause" then "FALSE" else "TRUE")
+then
+  assert Failed(what: p + " claims " + v + " but its proof " + l + " is a " + k) keep
+end

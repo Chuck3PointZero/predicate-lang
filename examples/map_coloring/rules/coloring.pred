@@ -1,0 +1,172 @@
+# Map colouring with three colours, by chronological backtracking.
+#
+# The search state is a stack of Decision facts (level 0 is the root). Each decision
+# prunes its colour from the neighbours' domains with *logical* Pruned facts, so when a
+# decision is retracted, truth maintenance restores the domains by itself: there is no
+# undo code anywhere. A region with an empty domain triggers backtracking: the newest
+# decision is retracted and its colour excluded for that region, for as long as the
+# decision below it stands.
+module coloring (strategy: recency)
+
+template Region: state, input   { name: str; order: int }
+template Adjacent: state, input { a: str; b: str }
+template Color: state           { name: str; order: int }
+
+template Decision: state {
+  level:  int
+  region: str
+  color:  str
+  key (level)
+}
+
+## Colour `color` is unavailable for `region` (logically supported by its cause).
+template Pruned: state   { region: str; color: str }
+
+## Colour `color` failed for `region` under the decisions below `level`.
+template Excluded: state { region: str; color: str; level: int }
+
+template Solved: state {}
+template Coloring: state, output  { region: str; color: str }
+template Failed: state, output    { reason: str }
+template Violation: state, output { a: str; b: str; color: str }
+
+facts palette {
+  Color(name: "red",   order: 1)
+  Color(name: "green", order: 2)
+  Color(name: "blue",  order: 3)
+}
+
+# ---- domains -------------------------------------------------------------------
+
+rule symmetric
+  salience sense
+when
+  Adjacent(a: a, b: b)
+then
+  assert Adjacent(a: b, b: a)
+end
+
+rule root
+  salience sense
+when
+  not Decision(level: 0)
+then
+  assert Decision(level: 0, region: "", color: "") keep
+end
+
+rule prune_neighbours
+  salience sense
+when
+  Decision(region: r, color: c)
+  Adjacent(a: r, b: n)
+then
+  assert Pruned(region: n, color: c)
+end
+
+rule prune_excluded
+  salience sense
+when
+  Excluded(region: r, color: c)
+then
+  assert Pruned(region: r, color: c)
+end
+
+## An exclusion only holds while the decision it was made under still stands.
+rule stale_exclusion
+  salience sense
+when
+  e = Excluded(level: l)
+  not {
+    Decision(level: pl)
+    check pl == l - 1
+  }
+then
+  retract e
+end
+
+# ---- search --------------------------------------------------------------------
+
+rule backtrack
+  salience guard
+when
+  Region(name: n)
+  not Decision(region: n)
+  forall Color(name: c) => Pruned(region: n, color: c)
+  d = Decision(level: l, region: r, color: c)
+  not Decision(level: > l)
+  check l > 0
+then
+  retract d
+  assert Excluded(region: r, color: c, level: l) keep
+end
+
+rule no_coloring
+  salience guard
+when
+  Region(name: n)
+  not Decision(region: n)
+  forall Color(name: c) => Pruned(region: n, color: c)
+  not Decision(level: > 0)
+  not Failed()
+then
+  assert Failed(reason: "no assignment of the colours satisfies every border") keep
+  halt "unsolvable"
+end
+
+## Colour the first undecided region with its first available colour.
+rule choose
+  salience procedure
+when
+  Region(name: n, order: o)
+  not Decision(region: n)
+  not {
+    Region(name: n2, order: o2)
+    check o2 < o
+    not Decision(region: n2)
+  }
+  Color(name: c, order: k)
+  not Pruned(region: n, color: c)
+  not {
+    Color(name: c2, order: k2)
+    check k2 < k
+    not Pruned(region: n, color: c2)
+  }
+  Decision(level: l)
+  not Decision(level: > l)
+then
+  assert Decision(level: l + 1, region: n, color: c) keep
+end
+
+# ---- results -------------------------------------------------------------------
+
+rule solved
+  salience cleanup
+when
+  not Solved()
+  not Failed()
+  exists Region()
+  forall Region(name: n) => Decision(region: n)
+then
+  assert Solved() keep
+end
+
+rule report
+  salience cleanup
+when
+  Solved()
+  Decision(region: r, color: c)
+  check r != ""
+then
+  assert Coloring(region: r, color: c) keep
+end
+
+## Independent check of the answer: neighbours never share a colour.
+rule violation
+  salience cleanup
+when
+  Coloring(region: a, color: c)
+  Coloring(region: b, color: c)
+  Adjacent(a: a, b: b)
+then
+  assert Violation(a: a, b: b, color: c) keep
+end

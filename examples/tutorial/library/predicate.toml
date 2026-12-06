@@ -1,0 +1,6 @@
+[project]
+name = "library"
+
+[engine]
+focus = ["loans", "notices"]
+budget = 10000

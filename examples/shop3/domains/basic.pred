@@ -1,0 +1,49 @@
+## SHOP3's basic example (shop3/examples/toy/basic-example.lisp), domain "basic". The original, in
+## SHOP3's syntax, is quoted beside each rule; this port is written from its semantics.
+##
+## (:operator (!pickup ?a) () () ((have ?a)))
+## (:operator (!drop ?a) ((have ?a)) ((have ?a)) ())
+## (:method (swap ?x ?y)
+##    ((have ?x))  ((!drop ?x) (!pickup ?y))
+##    ((have ?y))  ((!drop ?y) (!pickup ?x)))
+##
+## A method's branches are if-then-else (manual: a later branch is considered only if the earlier
+## ones are not satisfied), so branch 2 is gated by the absence of branch 1's precondition.
+module derive
+use vocab.*
+
+rule basic_swap_1
+when
+  Head(plan: p, domain: "basic", task: t, name: "swap", args: xs)
+  Holds(plan: p, pred: "have", n: 1, a0: == xs[0], seq: q, deleted: none)
+then
+  assert Option(plan: p, task: t, group: "{t}/swap/1", brank: [1.0, fl(q)],
+                subs: seq_subs([("!drop", [xs[0]], []), ("!pickup", [xs[1]], [])]))
+end
+
+rule basic_swap_2
+when
+  Head(plan: p, domain: "basic", task: t, name: "swap", args: xs)
+  Holds(plan: p, pred: "have", n: 1, a0: == xs[1], seq: q, deleted: none)
+  not Holds(plan: p, pred: "have", n: 1, a0: == xs[0], deleted: none)
+then
+  assert Option(plan: p, task: t, group: "{t}/swap/2", brank: [2.0, fl(q)],
+                subs: seq_subs([("!drop", [xs[1]], []), ("!pickup", [xs[0]], [])]))
+end
+
+rule basic_pickup
+when
+  Head(plan: p, domain: "basic", task: t, name: "!pickup", args: xs, nums: ns)
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [0.0], kind: "op",
+                oname: "!pickup", oargs: xs, onums: ns, adds: [("have", [xs[0]], none)])
+end
+
+rule basic_drop
+when
+  Head(plan: p, domain: "basic", task: t, name: "!drop", args: xs, nums: ns)
+  Holds(plan: p, pred: "have", n: 1, a0: == xs[0], seq: q, deleted: none)
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [newest(q)], kind: "op",
+                oname: "!drop", oargs: xs, onums: ns, dels: [("have", [xs[0]], none)])
+end

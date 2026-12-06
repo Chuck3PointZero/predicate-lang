@@ -1,0 +1,76 @@
+# A worker: take a task, out its result, repeat. A task with index -1 means stop.
+module worker (strategy: recency)
+use vocab.*
+
+template Worker: state { phase: str; done: int }      ## phase: idle | waiting | stopped
+
+rule start
+when
+  Role(name: "worker")
+  not Worker()
+then
+  assert Worker(phase: "idle", done: 0) keep
+end
+
+rule ask_for_task
+when
+  Role(name: "worker")
+  w = Worker(phase: "idle", done: k)
+then
+  modify w(phase: "waiting")
+  assert Op(tag: "task", op: "in", fields: [str_f("task"), any_int(), any_int()]) keep
+end
+
+rule work
+when
+  Role(name: "worker")
+  r = Reply(tag: "task", status: "ok", fields: f)
+  check int_at(f, 1) >= 0
+  w = Worker(phase: "waiting", done: k)
+then
+  retract r
+  modify w(phase: "idle", done: k + 1)
+  assert Op(tag: "result-" + str(int_at(f, 1)), op: "out",
+            fields: [str_f("result"), int_f(int_at(f, 1)), int_f(int_at(f, 2) * int_at(f, 2))]) keep
+end
+
+rule stop
+when
+  Role(name: "worker")
+  r = Reply(tag: "task", status: "ok", fields: f)
+  check int_at(f, 1) < 0
+  w = Worker(phase: "waiting", done: k)
+then
+  retract r
+  modify w(phase: "stopped")
+  assert Done(summary: "worker finished " + str(k) + " task(s)") keep
+end
+
+rule result_stored
+when
+  Role(name: "worker")
+  r = Reply(tag: t, status: "ok")
+  check starts_with(t, "result-")
+then
+  retract r
+end
+
+test "a worker squares a task and asks for the next" {
+  given { Role(name: "worker") }
+  run
+  expect output Op(tag: "task", op: "in")
+  assert Reply(tag: "task", status: "ok", fields: [("str", "task"), ("int", "4"), ("int", "5")])
+  run
+  expect output Op(tag: "result-4", op: "out", fields: [("str", "result"), ("int", "4"), ("int", "25")])
+  expect output Op(tag: "task", op: "in")
+  expect Worker(phase: "waiting", done: 1)
+}
+
+test "a stop task ends the worker" {
+  given { Role(name: "worker") }
+  run
+  assert Reply(tag: "task", status: "ok", fields: [("str", "task"), ("int", "-1"), ("int", "0")])
+  run
+  expect Done(summary: "worker finished 0 task(s)")
+  expect Worker(phase: "stopped")
+}

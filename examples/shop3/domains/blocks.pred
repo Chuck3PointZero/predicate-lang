@@ -1,0 +1,562 @@
+## SHOP3's blocks world, domain blocks-normal (shop3/examples/blocks/block2.lisp), with its goal lists
+## kept as lists: nested terms (spec §8.5), no string re-encoding. Each method and operator is written
+## from the behaviour of that file; its SHOP3-syntax head is quoted beside the rule.
+##
+## Task arguments are terms: (achieve-goals ((on a b) (clear a))) has the one argument
+## "((on a b) (clear a))", and `nil` is "()". An atom such as (goal (on a b)) is the atom goal with the
+## one argument "(on a b)". The operators have no preconditions (SHOP1-style: delete list, add list).
+module derive
+use vocab.*
+
+fn adds_of(l: str) -> list[tuple[str, list[str], float?]] =
+  [(term_head(a), term_items(term_tail(a)), none) for a in term_items(l)]
+
+# ---- the axiom need-to-move: derived, so it follows the state ------------------------------------------
+## (:- (need-to-move ?x)
+##     ((on ?x ?y) (goal (on ?x ?z)) (not (same ?y ?z)))   ((on-table ?x) (goal (on ?x ?z)))
+##     ((on ?x ?y) (goal (on-table ?x)))                    ((on ?x ?y) (goal (clear ?y)))
+##     ((on ?x ?z) (goal (on ?y ?z)) (not (same ?x ?y)))    ((on ?x ?w) (need-to-move ?w)))
+
+template NeedToMove: state {
+  plan: str
+  x:    str
+}
+
+rule bw_ntm_1
+when
+  Holds(plan: p, pred: "on", n: 2, a0: x, a1: y, deleted: none)
+  Holds(plan: p, pred: "goal", n: 1, a0: g, deleted: none)
+  let b = match("(on {x} ?z)", g)
+  check b["z"] != y
+then
+  assert NeedToMove(plan: p, x: x)
+end
+
+rule bw_ntm_2
+when
+  Holds(plan: p, pred: "on-table", n: 1, a0: x, deleted: none)
+  Holds(plan: p, pred: "goal", n: 1, a0: g, deleted: none)
+  let b = match("(on {x} ?z)", g)
+  check defined(b)
+then
+  assert NeedToMove(plan: p, x: x)
+end
+
+rule bw_ntm_3
+when
+  Holds(plan: p, pred: "on", n: 2, a0: x, deleted: none)
+  Holds(plan: p, pred: "goal", n: 1, a0: == "(on-table {x})", deleted: none)
+then
+  assert NeedToMove(plan: p, x: x)
+end
+
+rule bw_ntm_4
+when
+  Holds(plan: p, pred: "on", n: 2, a0: x, a1: y, deleted: none)
+  Holds(plan: p, pred: "goal", n: 1, a0: == "(clear {y})", deleted: none)
+then
+  assert NeedToMove(plan: p, x: x)
+end
+
+rule bw_ntm_5
+when
+  Holds(plan: p, pred: "on", n: 2, a0: x, a1: z, deleted: none)
+  Holds(plan: p, pred: "goal", n: 1, a0: g, deleted: none)
+  let b = match("(on ?y {z})", g)
+  check b["y"] != x
+then
+  assert NeedToMove(plan: p, x: x)
+end
+
+rule bw_ntm_6
+when
+  Holds(plan: p, pred: "on", n: 2, a0: x, a1: w, deleted: none)
+  NeedToMove(plan: p, x: w)
+then
+  assert NeedToMove(plan: p, x: x)
+end
+
+# ---- the satisfiers of the :first preconditions ------------------------------------------------------------
+## A :first precondition takes the first satisfier of its depth-first search, which runs through each
+## predicate's atoms newest first, so each satisfier carries its atoms' `newest` ranks and the lowest wins.
+
+template Sat: state {
+  plan:   str
+  kind:   str
+  x:      str
+  y:      str
+  rank:   list[float]
+}
+
+## find-nomove: (:first (block ?x) (not (dont-move ?x)) (not (need-to-move ?x)))
+rule bw_sat_nomove
+when
+  Holds(plan: p, pred: "block", n: 1, a0: x, seq: q, deleted: none)
+  not Holds(plan: p, pred: "dont-move", n: 1, a0: == x, deleted: none)
+  not NeedToMove(plan: p, x: x)
+then
+  assert Sat(plan: p, kind: "nomove", x: x, y: "", rank: [newest(q)])
+end
+
+## add-new-goals: (:first (block ?x) (not (dont-move ?x)) (not (goal (on-table ?x))) (not (goal (on ?x ?y))))
+rule bw_sat_addnew
+when
+  Holds(plan: p, pred: "block", n: 1, a0: x, seq: q, deleted: none)
+  not Holds(plan: p, pred: "dont-move", n: 1, a0: == x, deleted: none)
+  not Holds(plan: p, pred: "goal", n: 1, a0: == "(on-table {x})", deleted: none)
+  not {
+    Holds(plan: p, pred: "goal", n: 1, a0: g, deleted: none)
+    check defined(match("(on {x} ?)", g))
+  }
+then
+  assert Sat(plan: p, kind: "addnew", x: x, y: "", rank: [newest(q)])
+end
+
+## find-movable 1: (:first (clear ?x) (not (dont-move ?x)) (goal (on-table ?x)) (not (put-on-table ?x)))
+rule bw_sat_fm1
+when
+  Holds(plan: p, pred: "clear", n: 1, a0: x, seq: q1, deleted: none)
+  not Holds(plan: p, pred: "dont-move", n: 1, a0: == x, deleted: none)
+  Holds(plan: p, pred: "goal", n: 1, a0: == "(on-table {x})", seq: q2, deleted: none)
+  not Holds(plan: p, pred: "put-on-table", n: 1, a0: == x, deleted: none)
+then
+  assert Sat(plan: p, kind: "fm1", x: x, y: "", rank: [newest(q1), newest(q2)])
+end
+
+## find-movable 2: (:first (clear ?x) (not (dont-move ?x)) (goal (on ?x ?y)) (not (stack-on-block ?x ?y))
+##                         (dont-move ?y) (clear ?y))
+rule bw_sat_fm2
+when
+  Holds(plan: p, pred: "clear", n: 1, a0: x, seq: q1, deleted: none)
+  not Holds(plan: p, pred: "dont-move", n: 1, a0: == x, deleted: none)
+  Holds(plan: p, pred: "goal", n: 1, a0: g, seq: q2, deleted: none)
+  let b = match("(on {x} ?y)", g)
+  let y = b["y"]
+  not Holds(plan: p, pred: "stack-on-block", n: 2, a0: == x, a1: == y, deleted: none)
+  Holds(plan: p, pred: "dont-move", n: 1, a0: == y, seq: q3, deleted: none)
+  Holds(plan: p, pred: "clear", n: 1, a0: == y, seq: q4, deleted: none)
+then
+  assert Sat(plan: p, kind: "fm2", x: x, y: y, rank: [newest(q1), newest(q2), newest(q3), newest(q4)])
+end
+
+## check: (:first (goal (on ?y ?x)) (clear ?y))
+rule bw_sat_chk1
+when
+  Holds(plan: p, pred: "goal", n: 1, a0: g, seq: q1, deleted: none)
+  let b = match("(on ?y ?x)", g)
+  let y = b["y"]
+  Holds(plan: p, pred: "clear", n: 1, a0: == y, seq: q2, deleted: none)
+then
+  assert Sat(plan: p, kind: "chk1", x: b["x"], y: y, rank: [newest(q1), newest(q2)])
+end
+
+## check2: (:first (dont-move ?x) (goal (on ?y ?x)) (clear ?y))
+rule bw_sat_chk2
+when
+  Holds(plan: p, pred: "dont-move", n: 1, a0: x, seq: q0, deleted: none)
+  Holds(plan: p, pred: "goal", n: 1, a0: g, seq: q1, deleted: none)
+  let b = match("(on ?y {x})", g)
+  let y = b["y"]
+  Holds(plan: p, pred: "clear", n: 1, a0: == y, seq: q2, deleted: none)
+then
+  assert Sat(plan: p, kind: "chk2", x: x, y: y, rank: [newest(q0), newest(q1), newest(q2)])
+end
+
+## check3, branch 1: (:first (dont-move ?x))
+rule bw_sat_c3a
+when
+  Holds(plan: p, pred: "dont-move", n: 1, a0: x, seq: q, deleted: none)
+then
+  assert Sat(plan: p, kind: "c3a", x: x, y: "", rank: [newest(q)])
+end
+
+## check3, branch 2: (:first (goal (on ?x ?y)) (clear ?y) (dont-move ?y))
+rule bw_sat_c3b
+when
+  Holds(plan: p, pred: "goal", n: 1, a0: g, seq: q1, deleted: none)
+  let b = match("(on ?x ?y)", g)
+  let y = b["y"]
+  Holds(plan: p, pred: "clear", n: 1, a0: == y, seq: q2, deleted: none)
+  Holds(plan: p, pred: "dont-move", n: 1, a0: == y, seq: q3, deleted: none)
+then
+  assert Sat(plan: p, kind: "c3b", x: b["x"], y: y, rank: [newest(q1), newest(q2), newest(q3)])
+end
+
+## check3, branch 3: (:first (goal (on-table ?x)))
+rule bw_sat_c3c
+when
+  Holds(plan: p, pred: "goal", n: 1, a0: g, seq: q, deleted: none)
+  let b = match("(on-table ?x)", g)
+then
+  assert Sat(plan: p, kind: "c3c", x: b["x"], y: "", rank: [newest(q)])
+end
+
+## move-block 1: (:first (stack-on-block ?x ?y))
+rule bw_sat_mb1
+when
+  Holds(plan: p, pred: "stack-on-block", n: 2, a0: x, a1: y, seq: q, deleted: none)
+then
+  assert Sat(plan: p, kind: "mb1", x: x, y: y, rank: [newest(q)])
+end
+
+## move-block 2: (:first (put-on-table ?x) (on ?x ?y))
+rule bw_sat_mb2
+when
+  Holds(plan: p, pred: "put-on-table", n: 1, a0: x, seq: q1, deleted: none)
+  Holds(plan: p, pred: "on", n: 2, a0: == x, a1: y, seq: q2, deleted: none)
+then
+  assert Sat(plan: p, kind: "mb2", x: x, y: y, rank: [newest(q1), newest(q2)])
+end
+
+## move-block 3: (:first (clear ?x) (not (dont-move ?x)) (on ?x ?y))
+rule bw_sat_mb3
+when
+  Holds(plan: p, pred: "clear", n: 1, a0: x, seq: q1, deleted: none)
+  not Holds(plan: p, pred: "dont-move", n: 1, a0: == x, deleted: none)
+  Holds(plan: p, pred: "on", n: 2, a0: == x, a1: y, seq: q2, deleted: none)
+then
+  assert Sat(plan: p, kind: "mb3", x: x, y: y, rank: [newest(q1), newest(q2)])
+end
+
+## move-block1: (:first (on ?x ?y)), ?x bound
+rule bw_sat_mv1
+when
+  Holds(plan: p, pred: "on", n: 2, a0: x, a1: y, seq: q, deleted: none)
+then
+  assert Sat(plan: p, kind: "mv1", x: x, y: y, rank: [newest(q)])
+end
+
+# ---- the methods -------------------------------------------------------------------------------------------------
+## (:method (achieve-goals ?goals) ()
+##    ((assert-goals ?goals nil) (find-nomove) (add-new-goals) (find-movable) (move-block) (verify-solution)))
+rule bw_achieve_goals
+when
+  Head(plan: p, domain: "blocks", task: t, name: "achieve-goals", args: xs)
+then
+  assert Option(plan: p, task: t, group: "{t}/achieve-goals", brank: [1.0],
+                subs: seq_subs([("assert-goals", [xs[0], "()"], []), ("find-nomove", [], []),
+                                ("add-new-goals", [], []), ("find-movable", [], []), ("move-block", [], []),
+                                ("verify-solution", [], [])]))
+end
+
+## (:method (assert-goals (?goal . ?goals) ?out) () ((assert-goals ?goals ((goal ?goal) . ?out))))
+rule bw_assert_goals_more
+when
+  Head(plan: p, domain: "blocks", task: t, name: "assert-goals", args: xs)
+  let b = match("(?goal . ?goals)", xs[0])
+  let gl = b["goal"]
+then
+  assert Option(plan: p, task: t, group: "{t}/assert-goals/1", brank: [1.0],
+                subs: seq_subs([("assert-goals", [b["goals"], term_cons("(goal {gl})", xs[1])], [])]))
+end
+
+## (:method (assert-goals nil ?out) () ((!!assert ?out)))
+rule bw_assert_goals_done
+when
+  Head(plan: p, domain: "blocks", task: t, name: "assert-goals", args: xs)
+  check xs[0] == "()"
+then
+  assert Option(plan: p, task: t, group: "{t}/assert-goals/2", brank: [2.0],
+                subs: seq_subs([("!!assert", [xs[1]], [])]))
+end
+
+## (:method (verify-solution) (and (setof ?g (goal ?g) ?gs) (all-true ?gs)) ())
+## Every goal atom's condition holds in the state. (A setof of no goals is not modelled.)
+rule bw_verify_solution
+when
+  Head(plan: p, domain: "blocks", task: t, name: "verify-solution")
+  not {
+    Holds(plan: p, pred: "goal", n: 1, a0: g, deleted: none)
+    not Holds(plan: p, pred: == term_head(g), args: == term_items(term_tail(g)), deleted: none)
+  }
+then
+  assert Option(plan: p, task: t, group: "{t}/verify-solution", brank: [1.0], subs: seq_subs([]))
+end
+
+## (:method (find-nomove) (:first (block ?x) (not (dont-move ?x)) (not (need-to-move ?x)))
+##                        ((!!assert ((dont-move ?x))) (find-nomove))   nil nil)
+rule bw_find_nomove_1
+when
+  Head(plan: p, domain: "blocks", task: t, name: "find-nomove")
+  Sat(plan: p, kind: "nomove", x: x, rank: r)
+then
+  assert Option(plan: p, task: t, group: "{t}/find-nomove/1", first: true, brank: [1.0, 1.0] + r,
+                subs: seq_subs([("!!assert", ["((dont-move {x}))"], []), ("find-nomove", [], [])]))
+end
+
+rule bw_find_nomove_2
+when
+  Head(plan: p, domain: "blocks", task: t, name: "find-nomove")
+  not Sat(plan: p, kind: "nomove")
+then
+  assert Option(plan: p, task: t, group: "{t}/find-nomove/2", brank: [1.0, 2.0], subs: seq_subs([]))
+end
+
+## (:method (add-new-goals) (:first (block ?x) (not (dont-move ?x)) (not (goal (on-table ?x))) (not (goal (on ?x ?y))))
+##                          ((!!assert ((goal (on-table ?x)))) (add-new-goals))   nil nil)
+rule bw_add_new_goals_1
+when
+  Head(plan: p, domain: "blocks", task: t, name: "add-new-goals")
+  Sat(plan: p, kind: "addnew", x: x, rank: r)
+then
+  assert Option(plan: p, task: t, group: "{t}/add-new-goals/1", first: true, brank: [1.0, 1.0] + r,
+                subs: seq_subs([("!!assert", ["((goal (on-table {x})))"], []), ("add-new-goals", [], [])]))
+end
+
+rule bw_add_new_goals_2
+when
+  Head(plan: p, domain: "blocks", task: t, name: "add-new-goals")
+  not Sat(plan: p, kind: "addnew")
+then
+  assert Option(plan: p, task: t, group: "{t}/add-new-goals/2", brank: [1.0, 2.0], subs: seq_subs([]))
+end
+
+## (:method (find-movable) <fm1> ((!!assert ((put-on-table ?x))) (find-movable))
+##                         <fm2> ((!!assert ((stack-on-block ?x ?y))) (find-movable))   nil nil)
+rule bw_find_movable_1
+when
+  Head(plan: p, domain: "blocks", task: t, name: "find-movable")
+  Sat(plan: p, kind: "fm1", x: x, rank: r)
+then
+  assert Option(plan: p, task: t, group: "{t}/find-movable/1", first: true, brank: [1.0, 1.0] + r,
+                subs: seq_subs([("!!assert", ["((put-on-table {x}))"], []), ("find-movable", [], [])]))
+end
+
+rule bw_find_movable_2
+when
+  Head(plan: p, domain: "blocks", task: t, name: "find-movable")
+  not Sat(plan: p, kind: "fm1")
+  Sat(plan: p, kind: "fm2", x: x, y: y, rank: r)
+then
+  assert Option(plan: p, task: t, group: "{t}/find-movable/2", first: true, brank: [1.0, 2.0] + r,
+                subs: seq_subs([("!!assert", ["((stack-on-block {x} {y}))"], []), ("find-movable", [], [])]))
+end
+
+rule bw_find_movable_3
+when
+  Head(plan: p, domain: "blocks", task: t, name: "find-movable")
+  not Sat(plan: p, kind: "fm1")
+  not Sat(plan: p, kind: "fm2")
+then
+  assert Option(plan: p, task: t, group: "{t}/find-movable/3", brank: [1.0, 3.0], subs: seq_subs([]))
+end
+
+## (:method (check ?x) (:first (goal (on ?y ?x)) (clear ?y)) ((!!assert ((stack-on-block ?y ?x))))   nil nil)
+rule bw_check_1
+when
+  Head(plan: p, domain: "blocks", task: t, name: "check", args: xs)
+  Sat(plan: p, kind: "chk1", x: == xs[0], y: y, rank: r)
+then
+  assert Option(plan: p, task: t, group: "{t}/check/1", first: true, brank: [1.0, 1.0] + r,
+                subs: seq_subs([("!!assert", ["((stack-on-block {y} {xs[0]}))"], [])]))
+end
+
+rule bw_check_2
+when
+  Head(plan: p, domain: "blocks", task: t, name: "check", args: xs)
+  not Sat(plan: p, kind: "chk1", x: == xs[0])
+then
+  assert Option(plan: p, task: t, group: "{t}/check/2", brank: [1.0, 2.0], subs: seq_subs([]))
+end
+
+## (:method (check2 ?x) (:first (dont-move ?x) (goal (on ?y ?x)) (clear ?y)) ((!!assert ((stack-on-block ?y ?x))))  nil nil)
+rule bw_check2_1
+when
+  Head(plan: p, domain: "blocks", task: t, name: "check2", args: xs)
+  Sat(plan: p, kind: "chk2", x: == xs[0], y: y, rank: r)
+then
+  assert Option(plan: p, task: t, group: "{t}/check2/1", first: true, brank: [1.0, 1.0] + r,
+                subs: seq_subs([("!!assert", ["((stack-on-block {y} {xs[0]}))"], [])]))
+end
+
+rule bw_check2_2
+when
+  Head(plan: p, domain: "blocks", task: t, name: "check2", args: xs)
+  not Sat(plan: p, kind: "chk2", x: == xs[0])
+then
+  assert Option(plan: p, task: t, group: "{t}/check2/2", brank: [1.0, 2.0], subs: seq_subs([]))
+end
+
+## (:method (check3 ?x) (:first (dont-move ?x)) nil
+##                      (:first (goal (on ?x ?y)) (clear ?y) (dont-move ?y)) ((!!assert ((stack-on-block ?x ?y))))
+##                      (:first (goal (on-table ?x))) ((!!assert ((put-on-table ?x))))   nil nil)
+rule bw_check3_1
+when
+  Head(plan: p, domain: "blocks", task: t, name: "check3", args: xs)
+  Sat(plan: p, kind: "c3a", x: == xs[0], rank: r)
+then
+  assert Option(plan: p, task: t, group: "{t}/check3/1", first: true, brank: [1.0, 1.0] + r, subs: seq_subs([]))
+end
+
+rule bw_check3_2
+when
+  Head(plan: p, domain: "blocks", task: t, name: "check3", args: xs)
+  not Sat(plan: p, kind: "c3a", x: == xs[0])
+  Sat(plan: p, kind: "c3b", x: == xs[0], y: y, rank: r)
+then
+  assert Option(plan: p, task: t, group: "{t}/check3/2", first: true, brank: [1.0, 2.0] + r,
+                subs: seq_subs([("!!assert", ["((stack-on-block {xs[0]} {y}))"], [])]))
+end
+
+rule bw_check3_3
+when
+  Head(plan: p, domain: "blocks", task: t, name: "check3", args: xs)
+  not Sat(plan: p, kind: "c3a", x: == xs[0])
+  not Sat(plan: p, kind: "c3b", x: == xs[0])
+  Sat(plan: p, kind: "c3c", x: == xs[0], rank: r)
+then
+  assert Option(plan: p, task: t, group: "{t}/check3/3", first: true, brank: [1.0, 3.0] + r,
+                subs: seq_subs([("!!assert", ["((put-on-table {xs[0]}))"], [])]))
+end
+
+rule bw_check3_4
+when
+  Head(plan: p, domain: "blocks", task: t, name: "check3", args: xs)
+  not Sat(plan: p, kind: "c3a", x: == xs[0])
+  not Sat(plan: p, kind: "c3b", x: == xs[0])
+  not Sat(plan: p, kind: "c3c", x: == xs[0])
+then
+  assert Option(plan: p, task: t, group: "{t}/check3/4", brank: [1.0, 4.0], subs: seq_subs([]))
+end
+
+## (:method (move-block1 ?x ?z)
+##    method-for-moving-x-from-y-to-z      (:first (on ?x ?y))
+##      ((!unstack ?x ?y) (!stack ?x ?z) (!!assert ((dont-move ?x))) (!!remove ((stack-on-block ?x ?z)))
+##       (check ?x) (check2 ?y) (check3 ?y))
+##    method-for-moving-x-from-table-to-z  nil
+##      ((!pickup ?x) (!stack ?x ?z) (!!assert ((dont-move ?x))) (!!remove ((stack-on-block ?x ?z))) (check ?x)))
+rule bw_move_block1_a
+when
+  Head(plan: p, domain: "blocks", task: t, name: "move-block1", args: xs)
+  Sat(plan: p, kind: "mv1", x: == xs[0], y: y, rank: r)
+then
+  assert Option(plan: p, task: t, group: "{t}/move-block1/1", first: true, brank: [1.0, 1.0] + r,
+                subs: seq_subs([("!unstack", [xs[0], y], []), ("!stack", [xs[0], xs[1]], []),
+                                ("!!assert", ["((dont-move {xs[0]}))"], []),
+                                ("!!remove", ["((stack-on-block {xs[0]} {xs[1]}))"], []),
+                                ("check", [xs[0]], []), ("check2", [y], []), ("check3", [y], [])]))
+end
+
+rule bw_move_block1_b
+when
+  Head(plan: p, domain: "blocks", task: t, name: "move-block1", args: xs)
+  not Sat(plan: p, kind: "mv1", x: == xs[0])
+then
+  assert Option(plan: p, task: t, group: "{t}/move-block1/2", brank: [1.0, 2.0],
+                subs: seq_subs([("!pickup", [xs[0]], []), ("!stack", [xs[0], xs[1]], []),
+                                ("!!assert", ["((dont-move {xs[0]}))"], []),
+                                ("!!remove", ["((stack-on-block {xs[0]} {xs[1]}))"], []),
+                                ("check", [xs[0]], [])]))
+end
+
+## (:method (move-block)
+##    (:first (stack-on-block ?x ?y))  ((move-block1 ?x ?y) (move-block))
+##    method-for-moving-x-from-y-to-table  (:first (put-on-table ?x) (on ?x ?y))
+##      ((!unstack ?x ?y) (!putdown ?x) (!!assert ((dont-move ?x))) (!!remove ((put-on-table ?x)))
+##       (check ?x) (check2 ?y) (check3 ?y) (move-block))
+##    method-for-moving-x-out-of-the-way  (:first (clear ?x) (not (dont-move ?x)) (on ?x ?y))
+##      ((!unstack ?x ?y) (!putdown ?x) (check2 ?y) (check3 ?y) (move-block))
+##    termination-method-branch  nil nil)
+rule bw_move_block_1
+when
+  Head(plan: p, domain: "blocks", task: t, name: "move-block")
+  Sat(plan: p, kind: "mb1", x: x, y: y, rank: r)
+then
+  assert Option(plan: p, task: t, group: "{t}/move-block/1", first: true, brank: [1.0, 1.0] + r,
+                subs: seq_subs([("move-block1", [x, y], []), ("move-block", [], [])]))
+end
+
+rule bw_move_block_2
+when
+  Head(plan: p, domain: "blocks", task: t, name: "move-block")
+  not Sat(plan: p, kind: "mb1")
+  Sat(plan: p, kind: "mb2", x: x, y: y, rank: r)
+then
+  assert Option(plan: p, task: t, group: "{t}/move-block/2", first: true, brank: [1.0, 2.0] + r,
+                subs: seq_subs([("!unstack", [x, y], []), ("!putdown", [x], []),
+                                ("!!assert", ["((dont-move {x}))"], []),
+                                ("!!remove", ["((put-on-table {x}))"], []),
+                                ("check", [x], []), ("check2", [y], []), ("check3", [y], []),
+                                ("move-block", [], [])]))
+end
+
+rule bw_move_block_3
+when
+  Head(plan: p, domain: "blocks", task: t, name: "move-block")
+  not Sat(plan: p, kind: "mb1")
+  not Sat(plan: p, kind: "mb2")
+  Sat(plan: p, kind: "mb3", x: x, y: y, rank: r)
+then
+  assert Option(plan: p, task: t, group: "{t}/move-block/3", first: true, brank: [1.0, 3.0] + r,
+                subs: seq_subs([("!unstack", [x, y], []), ("!putdown", [x], []), ("check2", [y], []),
+                                ("check3", [y], []), ("move-block", [], [])]))
+end
+
+rule bw_move_block_4
+when
+  Head(plan: p, domain: "blocks", task: t, name: "move-block")
+  not Sat(plan: p, kind: "mb1")
+  not Sat(plan: p, kind: "mb2")
+  not Sat(plan: p, kind: "mb3")
+then
+  assert Option(plan: p, task: t, group: "{t}/move-block/4", brank: [1.0, 4.0], subs: seq_subs([]))
+end
+
+# ---- the operators --------------------------------------------------------------------------------------------------
+## (:operator (!pickup ?a) ((clear ?a) (on-table ?a)) ((holding ?a)))          delete list, add list
+## (:operator (!putdown ?b) ((holding ?b)) ((on-table ?b) (clear ?b)))
+## (:operator (!stack ?c ?d) ((holding ?c) (clear ?d)) ((on ?c ?d) (clear ?c)))
+## (:operator (!unstack ?e ?f) ((clear ?e) (on ?e ?f)) ((holding ?e) (clear ?f)))
+## (:operator (!!assert ?g) () ?g 0)        (:operator (!!remove ?g) ?g () 0)
+
+rule bw_op_pickup
+when
+  Head(plan: p, domain: "blocks", task: t, name: "!pickup", args: xs, nums: ns)
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [0.0], kind: "op", oname: "!pickup",
+                oargs: xs, onums: ns, dels: [("clear", [xs[0]], none), ("on-table", [xs[0]], none)],
+                adds: [("holding", [xs[0]], none)])
+end
+
+rule bw_op_putdown
+when
+  Head(plan: p, domain: "blocks", task: t, name: "!putdown", args: xs, nums: ns)
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [0.0], kind: "op", oname: "!putdown",
+                oargs: xs, onums: ns, dels: [("holding", [xs[0]], none)],
+                adds: [("on-table", [xs[0]], none), ("clear", [xs[0]], none)])
+end
+
+rule bw_op_stack
+when
+  Head(plan: p, domain: "blocks", task: t, name: "!stack", args: xs, nums: ns)
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [0.0], kind: "op", oname: "!stack",
+                oargs: xs, onums: ns, dels: [("holding", [xs[0]], none), ("clear", [xs[1]], none)],
+                adds: [("on", [xs[0], xs[1]], none), ("clear", [xs[0]], none)])
+end
+
+rule bw_op_unstack
+when
+  Head(plan: p, domain: "blocks", task: t, name: "!unstack", args: xs, nums: ns)
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [0.0], kind: "op", oname: "!unstack",
+                oargs: xs, onums: ns, dels: [("clear", [xs[0]], none), ("on", [xs[0], xs[1]], none)],
+                adds: [("holding", [xs[0]], none), ("clear", [xs[1]], none)])
+end
+
+rule bw_op_assert
+when
+  Head(plan: p, domain: "blocks", task: t, name: "!!assert", args: xs, nums: ns)
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [0.0], kind: "op", oname: "!!assert",
+                oargs: xs, onums: ns, adds: adds_of(xs[0]), cost: 0.0)
+end
+
+rule bw_op_remove
+when
+  Head(plan: p, domain: "blocks", task: t, name: "!!remove", args: xs, nums: ns)
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [0.0], kind: "op", oname: "!!remove",
+                oargs: xs, onums: ns, dels: adds_of(xs[0]), cost: 0.0)
+end

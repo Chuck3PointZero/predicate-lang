@@ -1,0 +1,89 @@
+use space.*
+
+test "out then in takes the tuple" {
+  hook request { Request(seq: 1, client: "a", rid: "1", op: "out", fields: [("str", "x"), ("int", "1")]) }
+  expect output Reply(client: "a", rid: "1", status: "ok")
+  expect Tuple(fields: [("str", "x"), ("int", "1")])
+  hook request { Request(seq: 2, client: "b", rid: "1", op: "in", fields: [("str", "x"), ("?int", "")]) }
+  expect output Reply(client: "b", rid: "1", status: "ok", fields: [("str", "x"), ("int", "1")])
+  expect no Tuple()
+}
+
+test "rd leaves the tuple; inp and rdp do not block" {
+  hook request { Request(seq: 1, client: "a", rid: "1", op: "out", fields: [("str", "k"), ("int", "5")]) }
+  hook request { Request(seq: 2, client: "a", rid: "2", op: "rd", fields: [("str", "k"), ("?int", "")]) }
+  expect output Reply(rid: "2", status: "ok", fields: [("str", "k"), ("int", "5")])
+  expect Tuple(fields: [("str", "k"), ("int", "5")])
+  hook request { Request(seq: 3, client: "a", rid: "3", op: "inp", fields: [("str", "nope")]) }
+  expect output Reply(rid: "3", status: "none")
+  hook request { Request(seq: 4, client: "a", rid: "4", op: "rdp", fields: [("?str", ""), ("?int", "")]) }
+  expect output Reply(rid: "4", status: "ok")
+}
+
+test "in blocks until a matching out arrives" {
+  hook request { Request(seq: 1, client: "w", rid: "1", op: "in", fields: [("str", "task"), ("?int", "")]) }
+  expect Waiting(client: "w", rid: "1")
+  hook request { Request(seq: 2, client: "m", rid: "1", op: "out", fields: [("str", "other"), ("int", "0")]) }
+  expect Waiting(client: "w", rid: "1")
+  hook request { Request(seq: 3, client: "m", rid: "2", op: "out", fields: [("str", "task"), ("int", "7")]) }
+  expect output Reply(client: "m", rid: "2", status: "ok")
+  expect output Reply(client: "w", rid: "1", status: "ok", fields: [("str", "task"), ("int", "7")])
+  expect no Waiting()
+  expect no Tuple(fields: [("str", "task"), ("int", "7")])
+}
+
+test "blocked readers see a tuple before the longest-waiting taker takes it" {
+  hook request { Request(seq: 1, client: "t1", rid: "1", op: "in", fields: [("str", "job")]) }
+  hook request { Request(seq: 2, client: "t2", rid: "1", op: "in", fields: [("str", "job")]) }
+  hook request { Request(seq: 3, client: "r1", rid: "1", op: "rd", fields: [("?str", "")]) }
+  hook request { Request(seq: 4, client: "m", rid: "1", op: "out", fields: [("str", "job")]) }
+  expect output Reply(client: "r1", rid: "1", status: "ok")
+  expect output Reply(client: "t1", rid: "1", status: "ok")
+  expect Waiting(client: "t2")
+  expect order space.wake_reader, space.wake_taker
+}
+
+test "eval computes fields on the server" {
+  hook request {
+    Request(seq: 1, client: "e", rid: "1", op: "eval",
+            fields: [("str", "fib"), ("int", "30"), ("eval", "fib")],
+            args: [[], [], [("int", "30")]])
+  }
+  expect output Reply(rid: "1", status: "ok", fields: [("str", "fib"), ("int", "30"), ("int", "832040")])
+  expect Tuple(fields: [("str", "fib"), ("int", "30"), ("int", "832040")])
+}
+
+test "eval wakes a blocked reader" {
+  hook request { Request(seq: 1, client: "r", rid: "1", op: "rd", fields: [("str", "sq"), ("?int", "")]) }
+  hook request {
+    Request(seq: 2, client: "e", rid: "1", op: "eval", fields: [("str", "sq"), ("eval", "square")],
+            args: [[], [("int", "12")]])
+  }
+  expect output Reply(client: "r", rid: "1", status: "ok", fields: [("str", "sq"), ("int", "144")])
+}
+
+test "bad requests are answered with an error, never left hanging" {
+  hook request { Request(seq: 1, client: "a", rid: "1", op: "out", fields: [("str", "x"), ("?int", "")]) }
+  expect output Reply(rid: "1", status: == "error: cannot out 2 field(s) as given")
+  hook request {
+    Request(seq: 2, client: "a", rid: "2", op: "eval", fields: [("eval", "nope")], args: [[]])
+  }
+  expect output Reply(rid: "2", status: == "error: unknown eval function `nope`")
+  hook request {
+    Request(seq: 3, client: "a", rid: "3", op: "eval", fields: [("eval", "fib")], args: [[("str", "ten")]])
+  }
+  expect output Reply(rid: "3", status: == "error: cannot eval 1 field(s) as given")
+  hook request { Request(seq: 4, client: "a", rid: "4", op: "dance") }
+  expect output Reply(rid: "4", status: == "error: cannot dance 0 field(s) as given")
+  expect no Tuple()
+}
+
+test "cancel withdraws a blocked request" {
+  hook request { Request(seq: 1, client: "w", rid: "9", op: "in", fields: [("str", "never")]) }
+  expect Waiting(rid: "9")
+  hook request { Request(seq: 2, client: "w", rid: "10", op: "cancel", target: "9") }
+  expect output Reply(rid: "10", status: "cancelled")
+  expect no Waiting()
+  hook request { Request(seq: 3, client: "w", rid: "11", op: "cancel", target: "9") }
+  expect output Reply(rid: "11", status: "none")
+}

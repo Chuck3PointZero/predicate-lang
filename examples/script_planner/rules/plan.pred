@@ -1,0 +1,131 @@
+## The planning loop. Derived facts are logical, so they track the world and the plan;
+## choices and progress are `keep`. Bands: derive (sense) before act (procedure) before
+## report (advice), so every choice sees settled derived state.
+module plan
+use vocab.*
+
+# ---- derive -------------------------------------------------------------------
+
+rule blocked_by_entry
+  salience sense
+when
+  Goal(id: g, cond: c)
+  Result(script: sc, cond: c)
+  EntryCond(script: sc, cond: need)
+  not Holds(cond: need)
+then
+  assert Blocked(goal: g, script: sc, why: "needs '{need}'")
+end
+
+rule blocked_by_failure
+  salience sense
+when
+  Excluded(goal: g, script: sc)
+then
+  assert Blocked(goal: g, script: sc, why: "already failed for this goal")
+end
+
+rule candidate
+  salience sense
+when
+  Goal(id: g, cond: c)
+  Result(script: sc, cond: c)
+  Script(name: sc, cost: k)
+  not Blocked(goal: g, script: sc)
+then
+  assert Candidate(goal: g, script: sc, cost: k)
+end
+
+rule pending_step
+  salience sense
+when
+  Plan(goal: g, script: sc, status: "active")
+  Step(script: sc, seq: k, action: a, role: r, object: o)
+  not Done(goal: g, script: sc, seq: k)
+then
+  assert Pending(goal: g, script: sc, seq: k, action: a, role: r, object: o)
+end
+
+## The earliest pending step is what to do next.
+rule next_step
+  salience sense
+when
+  Pending(goal: g, seq: k, action: a, role: r, object: o)
+  not Pending(goal: g, seq: < k)
+then
+  assert Next(goal: g, seq: k, action: a, role: r, object: o)
+end
+
+# ---- act ----------------------------------------------------------------------
+
+## Choose the cheapest candidate; ties go to the script name that sorts first.
+rule select_script
+  salience procedure
+when
+  Goal(id: g, cond: c)
+  not Holds(cond: c)
+  not Plan(goal: g)
+  Candidate(goal: g, script: sc, cost: k)
+  not Candidate(goal: g, cost: < k)
+  not Candidate(goal: g, cost: == k, script: < sc)
+then
+  assert Plan(goal: g, script: sc) keep
+end
+
+## A report is consumed when it is handled. An event stays visible for the whole run, so an
+## unconsumed one would be matched again against the state its own handling just changed
+## (a second step marked done, or a failure charged to the plan chosen to replace the failed one).
+rule step_done
+  salience procedure
+when
+  e = Reported(goal: g, action: a, ok: true)
+  Plan(goal: g, script: sc, status: "active")
+  Next(goal: g, seq: k, action: a)
+then
+  assert Done(goal: g, script: sc, seq: k) keep
+  retract e
+end
+
+## A failure rules the script out for this goal and drops its plan, so another is chosen.
+rule step_failed
+  salience procedure
+when
+  e = Reported(goal: g, ok: false)
+  p = Plan(goal: g, script: sc, status: "active")
+then
+  assert Excluded(goal: g, script: sc) keep
+  retract p
+  retract e
+end
+
+rule plan_complete
+  salience procedure
+when
+  p = Plan(goal: g, script: sc, status: "active")
+  not Pending(goal: g)
+then
+  modify p(status: "complete")
+end
+
+rule conclude_results
+  salience procedure
+when
+  Plan(goal: g, script: sc, status: "complete")
+  Result(script: sc, cond: c)
+then
+  assert Holds(cond: c) keep
+  assert Achieved(goal: g, cond: c) keep
+end
+
+# ---- report -------------------------------------------------------------------
+
+rule no_plan
+  salience advice
+when
+  Goal(id: g, cond: c)
+  not Holds(cond: c)
+  not Plan(goal: g)
+  not Candidate(goal: g)
+then
+  assert NoPlan(goal: g, cond: c)
+end

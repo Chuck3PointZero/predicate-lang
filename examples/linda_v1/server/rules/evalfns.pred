@@ -1,0 +1,53 @@
+# The functions `eval` may name. The server computes each ("eval", name) field from that
+# field's arguments: eval(("fib", 30, eval fib(30))) stores ("fib", 30, 832040).
+# Everything here is pure .pred, so it is reviewable and always terminates.
+module evalfns
+
+fn fib(n: int) -> int = fold(range(n), (0, 1), ((a, b), i) => (b, a + b)).0
+
+fn factorial(n: int) -> int = fold(range(1, n + 1), 1, (acc, i) => acc * i)
+
+fn is_prime(n: int) -> bool = n >= 2 and all(n % d != 0 for d in range(2, n) if d * d <= n)
+
+fn count_primes(n: int) -> int = count(k for k in range(n) if is_prime(k))
+
+fn arg_int(args: list[tuple[str, str]], i: int) -> int = int(args[i].1)
+
+## Dispatch by name. An unknown name produces an ("error", …) field, which the server
+## reports instead of storing the tuple.
+fn call(name: str, args: list[tuple[str, str]]) -> tuple[str, str] =
+  if name == "fib" then ("int", str(fib(arg_int(args, 0))))
+  else if name == "factorial" then ("int", str(factorial(arg_int(args, 0))))
+  else if name == "square" then ("int", str(arg_int(args, 0) * arg_int(args, 0)))
+  else if name == "add" then ("int", str(sum([int(a.1) for a in args])))
+  else if name == "count_primes" then ("int", str(count_primes(arg_int(args, 0))))
+  else if name == "concat" then ("str", fold(args, "", (acc, a) => acc + a.1))
+  else if name == "upper" then ("str", upper(args[0].1))
+  else ("error", "unknown eval function `" + name + "`")
+
+## Compute every eval field of a tuple; `args` holds each field's arguments.
+fn evaluate(fields: list[tuple[str, str]], args: list[list[tuple[str, str]]]) -> list[tuple[str, str]] =
+  [if fields[i].0 == "eval" then call(fields[i].1, args[i]) else fields[i]
+   for i in range(len(fields))]
+
+fn first_error(fields: list[tuple[str, str]]) -> str =
+  [f.1 for f in fields if f.0 == "error"][0]
+
+test pred fib {
+  fib(0) == 0
+  fib(1) == 1
+  fib(10) == 55
+  fib(30) == 832040
+}
+
+test pred call {
+  call("factorial", [("int", "5")]) == ("int", "120")
+  call("count_primes", [("int", "30")]) == ("int", "10")
+  call("concat", [("str", "lin"), ("str", "da")]) == ("str", "linda")
+  call("nope", []).0 == "error"
+}
+
+test pred evaluate {
+  evaluate([("str", "fib"), ("int", "10"), ("eval", "fib")], [[], [], [("int", "10")]])
+    == [("str", "fib"), ("int", "10"), ("int", "55")]
+}

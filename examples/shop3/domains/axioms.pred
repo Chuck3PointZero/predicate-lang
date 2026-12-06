@@ -1,0 +1,145 @@
+## Axioms with branches that are tried in order and stop at the first that holds, from SHOP3's
+## examples/axiom-else-bug.lisp (domain test-axiom-else-branch) and tests/misc.lisp (domain
+## test-backtrack). An axiom is queried with a goal (`Query`), each branch is a rule, and a later
+## branch fires only if no earlier one did. The "must not be reached" branches of the originals,
+## which signal a Lisp error, assert `Reached` here, which the tests expect to be absent.
+##
+## (:- (ok-precondition ?x) ((call = ?x 12)) ((eval (error "should not have reached this branch!"))))
+## (:- (labeled-precondition ?x) (:label branch1 (call = ?x 12)) (:label branch2 (eval (error ...))))
+## (:method (simple-test) ((ok-precondition 12)) ((!operator)))
+## (:method (test)        ((labeled-precondition 12)) ((!operator)))
+## (:- (foo ?x) ((= ?x 2) (eval (eql ?x 2))) ((eval (error '%bad-backtrack-cond))))
+## (:method (example-with-backtrack ?x) ((foo ?x) (bar ?_y)) ())
+module derive
+use vocab.*
+
+template Query: state {
+  plan: str
+  pred: str
+  x:    float
+}
+
+template Ax: state {
+  plan:   str
+  pred:   str
+  x:      float
+  branch: int
+}
+
+template Reached: state {
+  plan:   str
+  pred:   str
+  branch: int
+}
+
+# ---- demand: the goals the methods' preconditions ask ------------------------------------
+
+rule q_ok
+when
+  Head(plan: p, domain: "axiom_else", name: "simple-test")
+then
+  assert Query(plan: p, pred: "ok-precondition", x: 12.0)
+end
+
+rule q_labeled
+when
+  Head(plan: p, domain: "axiom_else", name: "test")
+then
+  assert Query(plan: p, pred: "labeled-precondition", x: 12.0)
+end
+
+rule q_foo
+when
+  Head(plan: p, domain: "backtrack", name: "example-with-backtrack", nums: ns)
+then
+  assert Query(plan: p, pred: "foo", x: ns[0])
+end
+
+# ---- the axioms: one rule per branch; a branch needs every earlier branch to have failed ---
+
+rule ax_ok_1
+when
+  Query(plan: p, pred: "ok-precondition", x: x)
+  check x == 12.0
+then
+  assert Ax(plan: p, pred: "ok-precondition", x: x, branch: 1)
+end
+
+rule ax_ok_2
+when
+  Query(plan: p, pred: "ok-precondition", x: x)
+  not Ax(plan: p, pred: "ok-precondition", x: == x, branch: 1)
+then
+  assert Reached(plan: p, pred: "ok-precondition", branch: 2)
+end
+
+rule ax_labeled_1
+when
+  Query(plan: p, pred: "labeled-precondition", x: x)
+  check x == 12.0
+then
+  assert Ax(plan: p, pred: "labeled-precondition", x: x, branch: 1)
+end
+
+rule ax_labeled_2
+when
+  Query(plan: p, pred: "labeled-precondition", x: x)
+  not Ax(plan: p, pred: "labeled-precondition", x: == x, branch: 1)
+then
+  assert Reached(plan: p, pred: "labeled-precondition", branch: 2)
+end
+
+rule ax_foo_1
+when
+  Query(plan: p, pred: "foo", x: x)
+  check x == 2.0
+then
+  assert Ax(plan: p, pred: "foo", x: x, branch: 1)
+end
+
+rule ax_foo_2
+when
+  Query(plan: p, pred: "foo", x: x)
+  not Ax(plan: p, pred: "foo", x: == x, branch: 1)
+then
+  assert Reached(plan: p, pred: "foo", branch: 2)
+end
+
+# ---- the methods and the operator -------------------------------------------------------------
+
+rule m_simple_test
+when
+  Head(plan: p, domain: "axiom_else", task: t, name: "simple-test")
+  Ax(plan: p, pred: "ok-precondition", x: 12.0)
+then
+  assert Option(plan: p, task: t, group: "{t}/simple-test", brank: [1.0],
+                subs: seq_subs([("!operator", [], [])]))
+end
+
+rule m_test
+when
+  Head(plan: p, domain: "axiom_else", task: t, name: "test")
+  Ax(plan: p, pred: "labeled-precondition", x: 12.0)
+then
+  assert Option(plan: p, task: t, group: "{t}/test", brank: [1.0],
+                subs: seq_subs([("!operator", [], [])]))
+end
+
+## The precondition is (foo ?x) then (bar ?_y); the method has an empty task list.
+rule m_example_with_backtrack
+when
+  Head(plan: p, domain: "backtrack", task: t, name: "example-with-backtrack", nums: ns)
+  Ax(plan: p, pred: "foo", x: == ns[0])
+  Holds(plan: p, pred: "bar", n: 0, val: y, seq: q, deleted: none)
+then
+  assert Option(plan: p, task: t, group: "{t}/ewb", brank: [1.0, fl(q)], subs: seq_subs([]))
+end
+
+## (:operator (!operator) () () ()): no precondition, no effect.
+rule axiom_operator
+when
+  Head(plan: p, domain: "axiom_else", task: t, name: "!operator", args: xs, nums: ns)
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [0.0], kind: "op",
+                oname: "!operator", oargs: xs, onums: ns)
+end

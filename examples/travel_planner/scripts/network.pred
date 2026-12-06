@@ -1,0 +1,78 @@
+## A small transport network. Every leg is a script: it needs you at the origin, clears it,
+## and puts you at the destination. Costs are minutes. Flights and taxis need money.
+module network
+use vocab.*
+
+facts walk_home_stn @id(N1) {
+  Script(name: "walk_home_stn", cost: 12, clears: "at HOME")
+  Needs(script: "walk_home_stn", cond: "at HOME")
+  Result(script: "walk_home_stn", cond: "at STN")
+  Step(script: "walk_home_stn", seq: 1, action: "walk", object: "to the station")
+}
+facts bus_home_stn @id(N2) {
+  Script(name: "bus_home_stn", cost: 8, clears: "at HOME")
+  Needs(script: "bus_home_stn", cond: "at HOME")
+  Result(script: "bus_home_stn", cond: "at STN")
+  Step(script: "bus_home_stn", seq: 1, action: "board", object: "bus")
+  Step(script: "bus_home_stn", seq: 2, action: "ride",  object: "bus")
+  Step(script: "bus_home_stn", seq: 3, action: "alight", object: "bus")
+}
+facts train_stn_aptE @id(N3) {
+  Script(name: "train_stn_aptE", cost: 20, clears: "at STN")
+  Needs(script: "train_stn_aptE", cond: "at STN")
+  Result(script: "train_stn_aptE", cond: "at APT_E")
+  Step(script: "train_stn_aptE", seq: 1, action: "board", object: "train")
+  Step(script: "train_stn_aptE", seq: 2, action: "ride",  object: "train")
+  Step(script: "train_stn_aptE", seq: 3, action: "alight", object: "train")
+}
+facts taxi_home_aptE @id(N4) {
+  Script(name: "taxi_home_aptE", cost: 35, clears: "at HOME")
+  Needs(script: "taxi_home_aptE", cond: "at HOME")
+  EntryCond(script: "taxi_home_aptE", cond: "has money")
+  Result(script: "taxi_home_aptE", cond: "at APT_E")
+  Step(script: "taxi_home_aptE", seq: 1, action: "hail", object: "taxi")
+  Step(script: "taxi_home_aptE", seq: 2, action: "ride", object: "taxi")
+  Step(script: "taxi_home_aptE", seq: 3, action: "pay",  object: "driver")
+}
+facts flight_aptE_aptW @id(N5) {
+  Script(name: "flight_aptE_aptW", cost: 90, clears: "at APT_E")
+  Needs(script: "flight_aptE_aptW", cond: "at APT_E")
+  EntryCond(script: "flight_aptE_aptW", cond: "has money")
+  Result(script: "flight_aptE_aptW", cond: "at APT_W")
+  Step(script: "flight_aptE_aptW", seq: 1, action: "check_in", object: "flight")
+  Step(script: "flight_aptE_aptW", seq: 2, action: "board",    object: "flight")
+  Step(script: "flight_aptE_aptW", seq: 3, action: "fly",      object: "flight")
+  Step(script: "flight_aptE_aptW", seq: 4, action: "deplane",  object: "flight")
+}
+facts train_aptW_city @id(N6) {
+  Script(name: "train_aptW_city", cost: 25, clears: "at APT_W")
+  Needs(script: "train_aptW_city", cond: "at APT_W")
+  Result(script: "train_aptW_city", cond: "at CITY")
+  Step(script: "train_aptW_city", seq: 1, action: "board", object: "train")
+  Step(script: "train_aptW_city", seq: 2, action: "ride",  object: "train")
+  Step(script: "train_aptW_city", seq: 3, action: "alight", object: "train")
+}
+facts taxi_aptW_city @id(N7) {
+  Script(name: "taxi_aptW_city", cost: 40, clears: "at APT_W")
+  Needs(script: "taxi_aptW_city", cond: "at APT_W")
+  EntryCond(script: "taxi_aptW_city", cond: "has money")
+  Result(script: "taxi_aptW_city", cond: "at CITY")
+  Step(script: "taxi_aptW_city", seq: 1, action: "hail", object: "taxi")
+  Step(script: "taxi_aptW_city", seq: 2, action: "ride", object: "taxi")
+  Step(script: "taxi_aptW_city", seq: 3, action: "pay",  object: "driver")
+}
+facts drive_home_city @id(N8) {
+  Script(name: "drive_home_city", cost: 300, clears: "at HOME")
+  Needs(script: "drive_home_city", cond: "at HOME")
+  Result(script: "drive_home_city", cond: "at CITY")
+  Step(script: "drive_home_city", seq: 1, action: "drive", object: "car")
+  Step(script: "drive_home_city", seq: 2, action: "park",  object: "car")
+}
+facts coach_aptE_city @id(N9) {
+  Script(name: "coach_aptE_city", cost: 130, clears: "at APT_E")
+  Needs(script: "coach_aptE_city", cond: "at APT_E")
+  Result(script: "coach_aptE_city", cond: "at CITY")
+  Step(script: "coach_aptE_city", seq: 1, action: "board", object: "coach")
+  Step(script: "coach_aptE_city", seq: 2, action: "ride",  object: "coach")
+  Step(script: "coach_aptE_city", seq: 3, action: "alight", object: "coach")
+}

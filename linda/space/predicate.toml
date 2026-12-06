@@ -1,0 +1,6 @@
+[project]
+name = "linda_space"
+
+[engine]
+focus = ["events", "space"]
+budget = 100000

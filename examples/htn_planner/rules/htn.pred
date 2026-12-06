@@ -1,0 +1,145 @@
+## HTN planning. Bands: sense (what is usable), guard (costs, relaxed to the cheapest),
+## procedure (the decomposition tree), advice (what cannot be done).
+##
+## Costs are found bottom-up. A task's cost is its cheapest usable method; a method's cost is its own
+## cost plus its subtasks', accumulated left to right in `Prefix`. Costs only ever go down, and every
+## step costs something, so the relaxation stops. The decomposition tree is then read off top-down.
+module htn
+use vocab.*
+
+# ---- what is usable ------------------------------------------------------------
+
+rule unmet
+  salience sense
+when
+  Requires(target: t, cond: c)
+  not Holds(cond: c)
+then
+  assert Unmet(target: t, cond: c)
+end
+
+rule operator_usable
+  salience sense
+when
+  Operator(name: o)
+  not Unmet(target: o)
+then
+  assert Usable(target: o)
+end
+
+rule method_usable
+  salience sense
+when
+  Method(id: m)
+  not Unmet(target: m)
+then
+  assert Usable(target: m)
+end
+
+# ---- relax: the cheapest way to carry out every task -----------------------------
+
+rule operator_cost
+  salience guard
+when
+  Operator(name: o, cost: k)
+  Usable(target: o)
+  not Cost(task: o)
+then
+  assert Cost(task: o, cost: k, via: "") keep
+end
+
+rule prefix_start
+  salience guard
+when
+  Method(id: m, cost: c0)
+  Usable(target: m)
+  not Prefix(method: m, k: 0)
+then
+  assert Prefix(method: m, k: 0, cost: c0) keep
+end
+
+rule prefix_extend
+  salience guard
+when
+  Prefix(method: m, k: j, cost: c1)
+  let k = j + 1
+  Sub(method: m, seq: k, task: t)
+  Cost(task: t, cost: c2)
+  not Prefix(method: m, k: k)
+then
+  assert Prefix(method: m, k: k, cost: c1 + c2) keep
+end
+
+rule prefix_improve
+  salience guard
+when
+  Prefix(method: m, k: j, cost: c1)
+  let k = j + 1
+  Sub(method: m, seq: k, task: t)
+  Cost(task: t, cost: c2)
+  let total = c1 + c2
+  old = Prefix(method: m, k: k, cost: > total)
+then
+  modify old(cost: total)
+end
+
+## A method whose subtasks are all costed is a way to carry out its task.
+rule method_cost
+  salience guard
+when
+  Method(id: m, task: t, subs: n)
+  Prefix(method: m, k: n, cost: c)
+  not Cost(task: t)
+then
+  assert Cost(task: t, cost: c, via: m) keep
+end
+
+rule method_improves
+  salience guard
+when
+  Method(id: m, task: t, subs: n)
+  Prefix(method: m, k: n, cost: c)
+  old = Cost(task: t, cost: > c)
+then
+  modify old(cost: c, via: m)
+end
+
+# ---- read off the decomposition ---------------------------------------------------
+
+rule root
+  salience procedure
+when
+  Goal(id: g, task: t)
+  Cost(task: t, via: v)
+then
+  assert Node(goal: g, path: "1", task: t, via: v)
+end
+
+rule expand
+  salience procedure
+when
+  Node(goal: g, path: p, via: m & != "")
+  Sub(method: m, seq: k, task: t)
+  Cost(task: t, via: v)
+then
+  assert Node(goal: g, path: child_path(p, k), task: t, via: v)
+end
+
+rule step
+  salience procedure
+when
+  Node(goal: g, path: p, task: t, via: "")
+then
+  assert PlanStep(goal: g, path: p, op: t)
+end
+
+# ---- report -----------------------------------------------------------------------
+
+rule impossible
+  salience advice
+when
+  Goal(id: g, task: t)
+  not Cost(task: t)
+then
+  assert Impossible(goal: g, task: t)
+end

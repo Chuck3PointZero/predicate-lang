@@ -1,0 +1,6 @@
+[project]
+name = "shop3"
+
+[engine]
+focus = ["sense", "guard", "procedure", "decide"]
+budget = 2000000

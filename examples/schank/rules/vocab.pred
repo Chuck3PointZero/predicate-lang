@@ -1,0 +1,180 @@
+## Generic vocabulary for Schank & Abelson (1977) scripts.
+## Script content is data (facts blocks in scripts/); the machinery is rules (rules/).
+module vocab
+
+const ANY_TRACK: str = "*"
+
+## --- script definitions (content; loaded from facts blocks) ---
+
+## A script such as $RESTAURANT. `main_role` is the role filled by the actor who triggers it.
+template Script: state {
+  name:          str
+  main_role:     str
+  default_track: str
+  first_scene:   str
+  key (name)
+}
+
+## A header: an observed action on an object that invokes the script.
+template Header: state {
+  script: str
+  action: str
+  object: str
+}
+
+## A track: a variant of the script, selected by a distinguishing action.
+template TrackCue: state {
+  script: str
+  action: str
+  track:  str
+}
+
+## A scene, in canonical order. `main_action` is what inference assumes happened.
+template Scene: state {
+  script:      str
+  name:        str
+  order:       int
+  main_action: str
+  main_role:   str
+  key (script, name)
+}
+
+## An action that belongs to a scene (on a track, or on every track).
+template SceneAction: state {
+  script:     str
+  scene:      str
+  action:     str
+  actor_role: str
+  prop:       str = ""
+  track:      str = ANY_TRACK
+}
+
+template RoleDef: state {
+  script: str
+  role:   str
+}
+
+template PropDef: state {
+  script: str
+  prop:   str
+}
+
+template EntryCond: state {
+  script: str
+  cond:   str
+}
+
+template Result: state {
+  script: str
+  cond:   str
+}
+
+## A strict enablement: `action` is expected only after `needs` has been stated.
+template Requires: state {
+  script: str
+  action: str
+  needs:  str
+  why:    str
+}
+
+## The action that closes the script.
+template Completes: state {
+  script: str
+  action: str
+}
+
+## --- input: one sentence of a story, already parsed to (actor, action, object) ---
+
+template Observed: event, input {
+  story:  str
+  actor:  str
+  action: str
+  object: str = ""
+}
+
+## --- per-instance state ---
+
+template Instance: state, output {
+  script: str
+  story:  str
+  track:  str
+  status: str = "active"
+  key (script, story)
+}
+
+## Where the story is in the script: one Phase per script instance.
+template Phase: state, output {
+  script: str
+  story:  str
+  scene:  str
+  order:  int
+  key (script, story)
+}
+
+## An action the story stated, placed in its scene.
+template Occurred: state, output {
+  story:  str
+  script: str
+  scene:  str
+  order:  int
+  action: str
+  actor:  str
+  object: str
+}
+
+template RoleBinding: state, output {
+  story:  str
+  script: str
+  role:   str
+  filler: str
+  key (story, script, role)
+}
+
+template PropBinding: state, output {
+  story:  str
+  script: str
+  prop:   str
+  filler: str
+  key (story, script, prop)
+}
+
+## A scene the story skipped but the script implies. Logically supported: it disappears
+## if the scene is later stated, or the evidence for it goes away.
+template Inferred: state, output {
+  story:          str
+  script:         str
+  scene:          str
+  action:         str
+  role:           str
+  evidence_scene: str
+  because:        str
+}
+
+## Entry conditions assumed and results concluded for an instance.
+template Assumed: state, output {
+  story:  str
+  script: str
+  cond:   str
+}
+
+template Concluded: state, output {
+  story:  str
+  script: str
+  cond:   str
+}
+
+## An expectation failure (kind: missing_precondition, out_of_order, unexpected).
+template Deviation: state, output {
+  story:    str
+  script:   str
+  kind:     str
+  action:   str
+  expected: str
+  why:      str
+}
+
+fn deviation_key(story: str, action: str, expected: str) -> str = "{story}/{action}/{expected}"
+
+test pred deviation_key {
+  deviation_key("r3", "leave", "pay") == "r3/leave/pay"
+}

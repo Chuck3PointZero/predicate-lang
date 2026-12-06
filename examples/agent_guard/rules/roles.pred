@@ -1,0 +1,11 @@
+# rules/roles.pred
+module roles
+use vocab.*
+
+facts roles @id(R0) @src("AGENTS.md:2-4") {
+  Owns(role: "backend",  prefix: "services/")
+  Owns(role: "backend",  prefix: "api/schema/", exclusive: true)
+  Owns(role: "frontend", prefix: "web/")
+  Owns(role: "frontend", prefix: "packages/ui/")
+  Approves(role: "reviewer", prefix: "api/schema/")
+}

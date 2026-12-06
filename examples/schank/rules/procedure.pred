@@ -1,0 +1,23 @@
+## Scene advancement and completion (procedures as rules over a Phase fact, §9.4).
+module procedure (strategy: means_ends)
+use vocab.*
+
+rule advance_scene @id(S5)
+when
+  ph = Phase(script: sc, story: s, order: c)
+  Occurred(story: s, script: sc, scene: n, order: k & > c)
+then
+  modify ph(scene: n, order: k)
+end
+
+rule complete_script @id(S6) @src("Schank & Abelson 1977, ch. 3: script ends")
+  salience cleanup
+when
+  inst = Instance(script: sc, story: s, status: "active")
+  ph   = Phase(script: sc, story: s)
+  Completes(script: sc, action: a)
+  Occurred(story: s, script: sc, action: a)
+then
+  modify inst(status: "complete")
+  retract ph
+end

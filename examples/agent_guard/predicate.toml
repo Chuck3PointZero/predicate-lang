@@ -1,0 +1,6 @@
+[project]
+name = "agent_guard"
+
+[engine]
+focus = ["sense", "guard", "procedure", "judge", "decide"]
+budget = 500

@@ -1,0 +1,93 @@
+## An errands day. Starting at home with a little money: get cash at the bank, buy food at the shop, post a
+## letter, and be home to cook and eat. The order is the planner's choice, and so is how to get between
+## places (walk, or take a taxi: fast, but it costs money that the shopping needs).
+##
+## What makes the world matter:
+##   * you can only go from where you are: `go_X` has one method per place you might be coming from, each
+##     applicable only if you are there
+##   * the shop needs 30 and the post office 5; the bank is the only source of money, and a taxi takes 15
+##   * `dinner` needs the food, so the shop comes first
+module errands
+use vocab.*
+
+facts movement @id(E1) {
+  Operator(name: "walk_HOME_BANK", cost: 10, pre: ["at:HOME"], del: ["at:HOME"], add: ["at:BANK"])
+  Operator(name: "walk_HOME_SHOP", cost: 8, pre: ["at:HOME"], del: ["at:HOME"], add: ["at:SHOP"])
+  Operator(name: "walk_HOME_POST", cost: 12, pre: ["at:HOME"], del: ["at:HOME"], add: ["at:POST"])
+  Operator(name: "walk_BANK_HOME", cost: 10, pre: ["at:BANK"], del: ["at:BANK"], add: ["at:HOME"])
+  Operator(name: "walk_BANK_SHOP", cost: 6, pre: ["at:BANK"], del: ["at:BANK"], add: ["at:SHOP"])
+  Operator(name: "walk_BANK_POST", cost: 9, pre: ["at:BANK"], del: ["at:BANK"], add: ["at:POST"])
+  Operator(name: "walk_SHOP_HOME", cost: 8, pre: ["at:SHOP"], del: ["at:SHOP"], add: ["at:HOME"])
+  Operator(name: "walk_SHOP_BANK", cost: 6, pre: ["at:SHOP"], del: ["at:SHOP"], add: ["at:BANK"])
+  Operator(name: "walk_SHOP_POST", cost: 7, pre: ["at:SHOP"], del: ["at:SHOP"], add: ["at:POST"])
+  Operator(name: "walk_POST_HOME", cost: 12, pre: ["at:POST"], del: ["at:POST"], add: ["at:HOME"])
+  Operator(name: "walk_POST_BANK", cost: 9, pre: ["at:POST"], del: ["at:POST"], add: ["at:BANK"])
+  Operator(name: "walk_POST_SHOP", cost: 7, pre: ["at:POST"], del: ["at:POST"], add: ["at:SHOP"])
+  Operator(name: "taxi_HOME_BANK", cost: 3, pre: ["at:HOME"], del: ["at:HOME"], add: ["at:BANK"], pay: 15)
+  Operator(name: "taxi_HOME_SHOP", cost: 3, pre: ["at:HOME"], del: ["at:HOME"], add: ["at:SHOP"], pay: 15)
+  Operator(name: "taxi_HOME_POST", cost: 3, pre: ["at:HOME"], del: ["at:HOME"], add: ["at:POST"], pay: 15)
+  Operator(name: "taxi_BANK_HOME", cost: 3, pre: ["at:BANK"], del: ["at:BANK"], add: ["at:HOME"], pay: 15)
+  Operator(name: "taxi_BANK_SHOP", cost: 3, pre: ["at:BANK"], del: ["at:BANK"], add: ["at:SHOP"], pay: 15)
+  Operator(name: "taxi_BANK_POST", cost: 3, pre: ["at:BANK"], del: ["at:BANK"], add: ["at:POST"], pay: 15)
+  Operator(name: "taxi_SHOP_HOME", cost: 3, pre: ["at:SHOP"], del: ["at:SHOP"], add: ["at:HOME"], pay: 15)
+  Operator(name: "taxi_SHOP_BANK", cost: 3, pre: ["at:SHOP"], del: ["at:SHOP"], add: ["at:BANK"], pay: 15)
+  Operator(name: "taxi_SHOP_POST", cost: 3, pre: ["at:SHOP"], del: ["at:SHOP"], add: ["at:POST"], pay: 15)
+  Operator(name: "taxi_POST_HOME", cost: 3, pre: ["at:POST"], del: ["at:POST"], add: ["at:HOME"], pay: 15)
+  Operator(name: "taxi_POST_BANK", cost: 3, pre: ["at:POST"], del: ["at:POST"], add: ["at:BANK"], pay: 15)
+  Operator(name: "taxi_POST_SHOP", cost: 3, pre: ["at:POST"], del: ["at:POST"], add: ["at:SHOP"], pay: 15)
+}
+
+facts errands_operators @id(E2) {
+  Operator(name: "withdraw",     cost: 5,  pre: ["at:BANK"], earn: 50)
+  Operator(name: "buy_food",     cost: 10, pre: ["at:SHOP"], add: ["food"], pay: 30)
+  Operator(name: "post_letter",  cost: 4,  pre: ["at:POST"], add: ["posted"], pay: 5)
+  Operator(name: "cook_and_eat", cost: 25, pre: ["at:HOME", "food"], del: ["food"], add: ["fed"])
+}
+
+facts getting_there @id(E3) {
+  Method(id: "go_HOME_here", task: "go_HOME", pre: ["at:HOME"], subs: [])
+  Method(id: "go_HOME_from_BANK_on_foot", task: "go_HOME", pre: ["at:BANK"], subs: ["walk_BANK_HOME"])
+  Method(id: "go_HOME_from_BANK_by_taxi", task: "go_HOME", pre: ["at:BANK"], subs: ["taxi_BANK_HOME"])
+  Method(id: "go_HOME_from_SHOP_on_foot", task: "go_HOME", pre: ["at:SHOP"], subs: ["walk_SHOP_HOME"])
+  Method(id: "go_HOME_from_SHOP_by_taxi", task: "go_HOME", pre: ["at:SHOP"], subs: ["taxi_SHOP_HOME"])
+  Method(id: "go_HOME_from_POST_on_foot", task: "go_HOME", pre: ["at:POST"], subs: ["walk_POST_HOME"])
+  Method(id: "go_HOME_from_POST_by_taxi", task: "go_HOME", pre: ["at:POST"], subs: ["taxi_POST_HOME"])
+  Method(id: "go_BANK_here", task: "go_BANK", pre: ["at:BANK"], subs: [])
+  Method(id: "go_BANK_from_HOME_on_foot", task: "go_BANK", pre: ["at:HOME"], subs: ["walk_HOME_BANK"])
+  Method(id: "go_BANK_from_HOME_by_taxi", task: "go_BANK", pre: ["at:HOME"], subs: ["taxi_HOME_BANK"])
+  Method(id: "go_BANK_from_SHOP_on_foot", task: "go_BANK", pre: ["at:SHOP"], subs: ["walk_SHOP_BANK"])
+  Method(id: "go_BANK_from_SHOP_by_taxi", task: "go_BANK", pre: ["at:SHOP"], subs: ["taxi_SHOP_BANK"])
+  Method(id: "go_BANK_from_POST_on_foot", task: "go_BANK", pre: ["at:POST"], subs: ["walk_POST_BANK"])
+  Method(id: "go_BANK_from_POST_by_taxi", task: "go_BANK", pre: ["at:POST"], subs: ["taxi_POST_BANK"])
+  Method(id: "go_SHOP_here", task: "go_SHOP", pre: ["at:SHOP"], subs: [])
+  Method(id: "go_SHOP_from_HOME_on_foot", task: "go_SHOP", pre: ["at:HOME"], subs: ["walk_HOME_SHOP"])
+  Method(id: "go_SHOP_from_HOME_by_taxi", task: "go_SHOP", pre: ["at:HOME"], subs: ["taxi_HOME_SHOP"])
+  Method(id: "go_SHOP_from_BANK_on_foot", task: "go_SHOP", pre: ["at:BANK"], subs: ["walk_BANK_SHOP"])
+  Method(id: "go_SHOP_from_BANK_by_taxi", task: "go_SHOP", pre: ["at:BANK"], subs: ["taxi_BANK_SHOP"])
+  Method(id: "go_SHOP_from_POST_on_foot", task: "go_SHOP", pre: ["at:POST"], subs: ["walk_POST_SHOP"])
+  Method(id: "go_SHOP_from_POST_by_taxi", task: "go_SHOP", pre: ["at:POST"], subs: ["taxi_POST_SHOP"])
+  Method(id: "go_POST_here", task: "go_POST", pre: ["at:POST"], subs: [])
+  Method(id: "go_POST_from_HOME_on_foot", task: "go_POST", pre: ["at:HOME"], subs: ["walk_HOME_POST"])
+  Method(id: "go_POST_from_HOME_by_taxi", task: "go_POST", pre: ["at:HOME"], subs: ["taxi_HOME_POST"])
+  Method(id: "go_POST_from_BANK_on_foot", task: "go_POST", pre: ["at:BANK"], subs: ["walk_BANK_POST"])
+  Method(id: "go_POST_from_BANK_by_taxi", task: "go_POST", pre: ["at:BANK"], subs: ["taxi_BANK_POST"])
+  Method(id: "go_POST_from_SHOP_on_foot", task: "go_POST", pre: ["at:SHOP"], subs: ["walk_SHOP_POST"])
+  Method(id: "go_POST_from_SHOP_by_taxi", task: "go_POST", pre: ["at:SHOP"], subs: ["taxi_SHOP_POST"])
+}
+
+facts errands @id(E4) {
+  Method(id: "get_money",   task: "get_money",   subs: ["go_BANK", "withdraw"])
+  Method(id: "shopping",    task: "shopping",    subs: ["go_SHOP", "buy_food"])
+  Method(id: "mailing",     task: "mailing",     subs: ["go_POST", "post_letter"])
+  Method(id: "dinner",      task: "dinner",      subs: ["go_HOME", "cook_and_eat"])
+
+  ## the six orders of the three errands, then dinner
+  Method(id: "bank_shop_post", task: "errands", subs: ["get_money", "shopping", "mailing", "dinner"])
+  Method(id: "bank_post_shop", task: "errands", subs: ["get_money", "mailing", "shopping", "dinner"])
+  Method(id: "post_bank_shop", task: "errands", subs: ["mailing", "get_money", "shopping", "dinner"])
+  Method(id: "post_shop_bank", task: "errands", subs: ["mailing", "shopping", "get_money", "dinner"])
+  Method(id: "shop_bank_post", task: "errands", subs: ["shopping", "get_money", "mailing", "dinner"])
+  Method(id: "shop_post_bank", task: "errands", subs: ["shopping", "mailing", "get_money", "dinner"])
+  ## and, for anyone who can afford it, skipping the bank
+  Method(id: "no_bank_needed", task: "errands", subs: ["shopping", "mailing", "dinner"])
+}

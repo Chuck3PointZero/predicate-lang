@@ -1,0 +1,24 @@
+# What the desk tells its members.
+module notices
+use loans.*
+
+template Notice: state, output { member: str; text: str }
+
+rule late_notice
+when
+  Overdue(isbn: b, member: m, days: n)
+  check fine(n) > 0
+  Book(isbn: b, title: t)
+  Member(id: m, name: who)
+then
+  assert Notice(member: m, text: "{who}: '{t}' is {n} days late; fine {fine(n)}")
+end
+
+rule offer_notice
+when
+  Offer(isbn: b, member: m)
+  Book(isbn: b, title: t)
+  Member(id: m, name: who)
+then
+  assert Notice(member: m, text: "{who}: '{t}' is waiting for you") keep
+end

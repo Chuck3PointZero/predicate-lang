@@ -1,0 +1,124 @@
+## Protections (oracle cases prot-1 .. prot-6). SHOP3's protections can be any logical expression;
+## this port takes an atom or the negation of an atom.
+##
+## (:method (guarded) () ((!protect-x) (!use) (!release-x) (!spoil)))
+## (:method (violated) () ((!protect-x) (!spoil) (!release-x)))
+## (:method (violated-or-not) () ((!protect-x) (!spoil))   () ((!protect-x) (!release-x) (!spoil)))
+## (:method (negguard) () ((!protect-not-x) (!make-x)))
+## (:method (negrelease) () ((!protect-not-x) (!release-not-x) (!make-x)))
+## (:method (double) () ((!protect-x) (!protect-x) (!release-x) (!spoil)))
+## (:operator (!protect-x) ((x)) () ((:protection (x))))
+## (:operator (!release-x) () ((:protection (x))) ())
+## (:operator (!protect-not-x) ((not (x))) () ((:protection (not (x)))))
+## (:operator (!release-not-x) () ((:protection (not (x)))) ())
+## (:operator (!use) () () ((used)))  (:operator (!spoil) () ((x)) ())  (:operator (!make-x) () () ((x)))
+module derive
+use vocab.*
+
+rule prot_guarded
+when
+  Head(plan: p, domain: "prot", task: t, name: "guarded")
+then
+  assert Option(plan: p, task: t, group: "{t}/guarded", brank: [1.0],
+                subs: seq_subs([("!protect-x", [], []), ("!use", [], []), ("!release-x", [], []), ("!spoil", [], [])]))
+end
+
+rule prot_violated
+when
+  Head(plan: p, domain: "prot", task: t, name: "violated")
+then
+  assert Option(plan: p, task: t, group: "{t}/violated", brank: [1.0],
+                subs: seq_subs([("!protect-x", [], []), ("!spoil", [], []), ("!release-x", [], [])]))
+end
+
+rule prot_violated_or_not_1
+when
+  Head(plan: p, domain: "prot", task: t, name: "violated-or-not")
+then
+  assert Option(plan: p, task: t, group: "{t}/violated-or-not/1", brank: [1.0, 1.0],
+                subs: seq_subs([("!protect-x", [], []), ("!spoil", [], [])]))
+end
+
+## The second branch is only used if the first branch's precondition fails; () always holds.
+
+rule prot_negguard
+when
+  Head(plan: p, domain: "prot", task: t, name: "negguard")
+then
+  assert Option(plan: p, task: t, group: "{t}/negguard", brank: [1.0],
+                subs: seq_subs([("!protect-not-x", [], []), ("!make-x", [], [])]))
+end
+
+rule prot_negrelease
+when
+  Head(plan: p, domain: "prot", task: t, name: "negrelease")
+then
+  assert Option(plan: p, task: t, group: "{t}/negrelease", brank: [1.0],
+                subs: seq_subs([("!protect-not-x", [], []), ("!release-not-x", [], []), ("!make-x", [], [])]))
+end
+
+rule prot_double
+when
+  Head(plan: p, domain: "prot", task: t, name: "double")
+then
+  assert Option(plan: p, task: t, group: "{t}/double", brank: [1.0],
+                subs: seq_subs([("!protect-x", [], []), ("!protect-x", [], []), ("!release-x", [], []), ("!spoil", [], [])]))
+end
+
+rule prot_op_protect_x
+when
+  Head(plan: p, domain: "prot", task: t, name: "!protect-x", args: xs, nums: ns)
+  Holds(plan: p, pred: "x", n: 0, seq: q, deleted: none)
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [newest(q)], kind: "op", oname: "!protect-x",
+                oargs: xs, onums: ns, padd: [("x", [], false)])
+end
+
+rule prot_op_release_x
+when
+  Head(plan: p, domain: "prot", task: t, name: "!release-x", args: xs, nums: ns)
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [0.0], kind: "op", oname: "!release-x",
+                oargs: xs, onums: ns, pdel: [("x", [], false)])
+end
+
+rule prot_op_protect_not_x
+when
+  Head(plan: p, domain: "prot", task: t, name: "!protect-not-x", args: xs, nums: ns)
+  not Holds(plan: p, pred: "x", n: 0, deleted: none)
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [0.0], kind: "op", oname: "!protect-not-x",
+                oargs: xs, onums: ns, padd: [("x", [], true)])
+end
+
+rule prot_op_release_not_x
+when
+  Head(plan: p, domain: "prot", task: t, name: "!release-not-x", args: xs, nums: ns)
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [0.0], kind: "op", oname: "!release-not-x",
+                oargs: xs, onums: ns, pdel: [("x", [], true)])
+end
+
+rule prot_op_use
+when
+  Head(plan: p, domain: "prot", task: t, name: "!use", args: xs, nums: ns)
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [0.0], kind: "op", oname: "!use",
+                oargs: xs, onums: ns, adds: [("used", [], none)])
+end
+
+rule prot_op_spoil
+when
+  Head(plan: p, domain: "prot", task: t, name: "!spoil", args: xs, nums: ns)
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [0.0], kind: "op", oname: "!spoil",
+                oargs: xs, onums: ns, dels: [("x", [], none)])
+end
+
+rule prot_op_make_x
+when
+  Head(plan: p, domain: "prot", task: t, name: "!make-x", args: xs, nums: ns)
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [0.0], kind: "op", oname: "!make-x",
+                oargs: xs, onums: ns, adds: [("x", [], none)])
+end

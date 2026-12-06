@@ -1,0 +1,54 @@
+use loans.*
+use notices.*
+
+test pred fine {
+  fine(2) == 0
+  fine(3) == 0
+  fine(5) == 2
+  fine(40) == 20
+}
+
+test "a book with no loan is on the shelf" {
+  given {
+    Book(isbn: "1", title: "Dune")
+  }
+  run
+  expect OnShelf(isbn: "1")
+  assert Loan(isbn: "1", member: "ana", due: 10)
+  run
+  expect no OnShelf(isbn: "1")
+}
+
+test "a late notice disappears when the book comes back" {
+  given {
+    Book(isbn: "1", title: "Dune")
+    Member(id: "ana", name: "Ana")
+    Loan(isbn: "1", member: "ana", due: 10)
+    Today(day: 15)
+  }
+  run
+  expect output Notice(member: "ana", text: "Ana: 'Dune' is 5 days late; fine 2")
+  hook desk { Returned(isbn: "1") }
+  expect no Notice(member: "ana")
+  expect OnShelf(isbn: "1")
+}
+
+test "the longest-waiting hold gets the returned book" {
+  given {
+    Book(isbn: "1", title: "Dune")
+    Member(id: "ana", name: "Ana")
+    Member(id: "bo", name: "Bo")
+    Member(id: "cy", name: "Cy")
+    Loan(isbn: "1", member: "ana", due: 10)
+    Hold(isbn: "1", member: "cy", since: 7)
+    Hold(isbn: "1", member: "bo", since: 4)
+    Today(day: 8)
+  }
+  run
+  expect no Offer()
+  hook desk { Returned(isbn: "1") }
+  expect output Offer(isbn: "1", member: "bo")
+  expect output Notice(member: "bo", text: "Bo: 'Dune' is waiting for you")
+  expect Hold(member: "cy")
+  expect no OnShelf()
+}

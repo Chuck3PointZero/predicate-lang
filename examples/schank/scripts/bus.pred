@@ -1,0 +1,31 @@
+## $BUS: a second script on the same machinery.
+module bus
+use vocab.*
+
+facts bus_script @id(BS) {
+  Script(name: "bus", main_role: "passenger", default_track: "city", first_scene: "boarding")
+  Header(script: "bus", action: "take", object: "bus")
+  Header(script: "bus", action: "board", object: "bus")
+  Completes(script: "bus", action: "get_off")
+  Scene(script: "bus", name: "boarding",  order: 1, main_action: "board",   main_role: "passenger")
+  Scene(script: "bus", name: "riding",    order: 2, main_action: "ride",    main_role: "passenger")
+  Scene(script: "bus", name: "alighting", order: 3, main_action: "get_off", main_role: "passenger")
+  SceneAction(script: "bus", scene: "boarding",  action: "wait",      actor_role: "passenger", prop: "stop")
+  SceneAction(script: "bus", scene: "boarding",  action: "take",      actor_role: "passenger", prop: "bus")
+  SceneAction(script: "bus", scene: "boarding",  action: "board",     actor_role: "passenger", prop: "bus")
+  SceneAction(script: "bus", scene: "boarding",  action: "pay_fare",  actor_role: "passenger", prop: "fare")
+  SceneAction(script: "bus", scene: "riding",    action: "drive",     actor_role: "driver",    prop: "bus")
+  SceneAction(script: "bus", scene: "riding",    action: "sit",       actor_role: "passenger", prop: "seat")
+  SceneAction(script: "bus", scene: "riding",    action: "ride",      actor_role: "passenger")
+  SceneAction(script: "bus", scene: "alighting", action: "ring_bell", actor_role: "passenger")
+  SceneAction(script: "bus", scene: "alighting", action: "get_off",   actor_role: "passenger", prop: "stop")
+  RoleDef(script: "bus", role: "passenger")
+  RoleDef(script: "bus", role: "driver")
+  PropDef(script: "bus", prop: "bus")
+  PropDef(script: "bus", prop: "fare")
+  PropDef(script: "bus", prop: "seat")
+  PropDef(script: "bus", prop: "stop")
+  EntryCond(script: "bus", cond: "passenger wants to be elsewhere")
+  Result(script: "bus", cond: "passenger is at the destination")
+  Requires(script: "bus", action: "sit", needs: "pay_fare", why: "passengers pay the fare before riding")
+}

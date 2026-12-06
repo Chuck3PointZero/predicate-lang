@@ -1,0 +1,364 @@
+## The planner's link to a Linda space. This file joins module `plan` (the file stem before the
+## first dot), so the planning rules and the link share one agenda and one set of salience bands.
+##
+## Protocol (tuples in the space):
+##   ("task",   goal, seq, epoch, script, action, object)   written only by the planner (claimed)
+##   ("result", goal, seq, epoch, ok, worker)               written by workers; ok is 1 or 0
+##   ("disruption", script)                                 written by anyone; the script is unavailable
+use vocab.*
+
+## --- what the host's runner understands (same as every .pred client) ---
+
+template Op: state, output {
+  tag:      str                                 ## names the answer; unique among pending ops
+  op:       str                                 ## out | in | inp | claim ...
+  fields:   list[tuple[str, str]] = []
+  args:     list[list[tuple[str, str]]] = []
+  target:   str = ""
+  lease:    int = 0
+  existing: bool = true
+}
+
+template Reply: state, input {
+  tag:    str
+  status: str
+  fields: list[tuple[str, str]] = []
+}
+
+template Event: state, input {
+  sub:    str
+  kind:   str                                 ## match | expired
+  fields: list[tuple[str, str]] = []
+  seq:    int = 0
+}
+
+template Failed: state, output { tag: str; status: str }
+
+fn int_f(n: int) -> tuple[str, str] = ("int", str(n))
+fn str_f(s: str) -> tuple[str, str] = ("str", s)
+fn any_int() -> tuple[str, str] = ("?int", "")
+fn any_str() -> tuple[str, str] = ("?str", "")
+fn int_at(f: list[tuple[str, str]], i: int) -> int = int(f[i].1)
+fn str_at(f: list[tuple[str, str]], i: int) -> str = f[i].1
+fn listen_tag(n: int) -> str = "result-{n}"
+
+## --- the planner's side of the protocol ---
+
+## A task that has been written to the space and not yet answered.
+template Posted: state, output {
+  root:   str
+  goal:   str
+  seq:    int
+  epoch:  int
+  action: str
+}
+
+## The one outstanding `in` for results; `n` numbers it so each request has its own tag.
+template Listener: state, output { n: int }
+
+template Claimed: state, output { what: str }
+template Subscribed: state, output { what: str }
+
+## A leg of a flagged trip that has not started and must not be started.
+template Frozen: state, output { goal: str }
+
+rule claim_tasks
+  salience sense
+when
+  not Claimed(what: "task")
+then
+  assert Op(tag: "claim-task", op: "claim", fields: [str_f("task")]) keep
+  assert Claimed(what: "task") keep
+end
+
+## Hear about disruptions as they are announced. A subscription delivers copies, so the tuples
+## stay visible to everyone else who is interested.
+rule watch_disruptions
+  salience sense
+when
+  not Subscribed(what: "disruption")
+then
+  assert Op(tag: "watch-disruption", op: "event", fields: [str_f("disruption"), any_str()],
+            lease: 1000000000) keep
+  assert Subscribed(what: "disruption") keep
+end
+
+## An announced disruption makes the script unavailable; `replan_for_unavailable` does the rest,
+## and `withdraw_stale` / `result_stale` clean up the task that was in flight.
+rule on_disruption
+  salience procedure
+when
+  e = Event(kind: "match", fields: f)
+  check str_at(f, 0) == "disruption"
+then
+  assert Unavailable(script: str_at(f, 1)) keep
+  retract e
+end
+
+rule drop_other_events
+  salience guard
+when
+  e = Event(kind: != "match")
+then
+  retract e
+end
+
+rule listen
+  salience procedure
+when
+  not Listener()
+then
+  assert Op(tag: listen_tag(1), op: "in",
+            fields: [str_f("result"), any_str(), any_int(), any_int(), any_int(), any_str()]) keep
+  assert Listener(n: 1) keep
+end
+
+## Write the next step of each trip as a task, once. While a report for the goal is still being
+## processed, `Next` has not advanced yet and the marker is already gone, so wait for it: otherwise
+## the same step would be written a second time.
+rule post_task
+  salience procedure
+when
+  Next(root: r, goal: g, seq: k, action: a, object: o)
+  Plan(goal: g, script: sc, epoch: ep)
+  not Posted(goal: g, seq: k, epoch: ep)
+  not Reported(goal: g)
+  not Frozen(goal: g)
+then
+  assert Op(tag: "task-{g}-{k}-{ep}", op: "out",
+            fields: [str_f("task"), str_f(g), int_f(k), int_f(ep), str_f(sc), str_f(a), str_f(o)]) keep
+  assert Posted(root: r, goal: g, seq: k, epoch: ep, action: a) keep
+end
+
+## A worker's result for the task we are waiting on becomes a report to the planning rules.
+rule result_current
+  salience procedure
+when
+  r = Reply(tag: t, status: "ok", fields: f)
+  l = Listener(n: n)
+  check t == listen_tag(n)
+  let g = str_at(f, 1)
+  let k = int_at(f, 2)
+  let ep = int_at(f, 3)
+  p = Posted(root: rt, goal: g, seq: k, epoch: ep, action: a)
+then
+  assert Settling(root: rt, goal: g, seq: k, epoch: ep) keep
+  ## `keep`: this rule retracts its own premises (the reply and the marker), which would otherwise
+  ## withdraw a logically supported report before `step_done` could use it. `step_done` and
+  ## `step_failed` consume it.
+  assert Reported(goal: g, action: a, ok: int_at(f, 4) == 1) keep
+  retract p
+  retract r
+  modify l(n: n + 1)
+  assert Op(tag: listen_tag(n + 1), op: "in",
+            fields: [str_f("result"), any_str(), any_int(), any_int(), any_int(), any_str()]) keep
+end
+
+## A result for a step we are no longer waiting on (the trip was replanned) is dropped.
+rule result_stale
+  salience procedure
+when
+  r = Reply(tag: t, status: "ok", fields: f)
+  l = Listener(n: n)
+  check t == listen_tag(n)
+  let g = str_at(f, 1)
+  let k = int_at(f, 2)
+  let ep = int_at(f, 3)
+  not Posted(goal: g, seq: k, epoch: ep)
+then
+  retract r
+  modify l(n: n + 1)
+  assert Op(tag: listen_tag(n + 1), op: "in",
+            fields: [str_f("result"), any_str(), any_int(), any_int(), any_int(), any_str()]) keep
+end
+
+## --- disruptions: replan at a safe point ---
+##
+## A cancelled leg that is already running cannot be recalled, and a task a worker has taken will
+## be carried out. So a flagged trip (see `flag_for_replan`) is held until it is safe to replan:
+##   * a task of its own is out in the space or a leg is part-way done: `Hold`
+##   * a leg that has not started is not started: `Frozen`
+##   * a task still in the space is taken back with `inp`. The space serialises that against the
+##     workers' `in`, so exactly one side gets the tuple: if we do, no worker has it and the trip
+##     replans now; if the answer is "none", a worker has it and we wait for its result.
+
+## A result has been accepted but its step is not yet marked done.
+template Settling: state, output {
+  root:  str
+  goal:  str
+  seq:   int
+  epoch: int
+}
+
+template Withdrawing: state, output {
+  goal:  str
+  seq:   int
+  epoch: int
+}
+
+rule hold_task_out
+  salience sense
+when
+  Posted(root: r)
+then
+  assert Hold(root: r)
+end
+
+rule hold_mid_leg
+  salience sense
+when
+  Next(root: r, goal: g)
+  Plan(goal: g, epoch: ep)
+  Done(goal: g, epoch: ep)
+then
+  assert Hold(root: r)
+end
+
+## The hold must be continuous across the planner's own bookkeeping, or a replan slips through the gap:
+## a result has arrived but its step is not yet marked done, a leg has run out of steps but is not yet
+## marked complete, or it is complete but its effects have not reached the world.
+rule hold_settling
+  salience sense
+when
+  Settling(root: r)
+then
+  assert Hold(root: r)
+end
+
+## The step is recorded: the gap is closed.
+rule settled
+  salience sense
+when
+  s = Settling(goal: g, seq: k, epoch: ep)
+  Done(goal: g, epoch: ep, seq: k)
+then
+  retract s
+end
+
+## A failed step moves the trip to a new epoch instead of being recorded as done.
+rule settling_stale
+  salience sense
+when
+  Epoch(root: r, n: ep)
+  s = Settling(root: r, epoch: != ep)
+then
+  retract s
+end
+
+rule hold_about_to_complete
+  salience sense
+when
+  Plan(goal: g, root: r, status: "active")
+  not Pending(goal: g)
+  not Waiting(goal: g)
+then
+  assert Hold(root: r)
+end
+
+rule hold_result_unapplied
+  salience sense
+when
+  Plan(goal: g, root: r, script: sc, epoch: ep, status: "complete")
+  Result(script: sc, cond: c)
+  not Applied(goal: g, epoch: ep, cond: c, kind: "result")
+then
+  assert Hold(root: r)
+end
+
+rule hold_clear_unapplied
+  salience sense
+when
+  Plan(goal: g, root: r, script: sc, epoch: ep, status: "complete")
+  Goal(id: g, agent: a)
+  Script(name: sc, clears: x & != "")
+  Holds(agent: a, cond: x)
+  not Applied(goal: g, epoch: ep, cond: x, kind: "clear")
+then
+  assert Hold(root: r)
+end
+
+rule frozen_leg
+  salience sense
+when
+  Flagged(root: r, epoch: ep)
+  Next(root: r, goal: g)
+  Plan(goal: g, epoch: ep)
+  not Done(goal: g, epoch: ep)
+then
+  assert Frozen(goal: g)
+end
+
+rule try_withdraw
+  salience procedure
+when
+  Flagged(root: r, epoch: ep)
+  Posted(root: r, goal: g, seq: k, epoch: ep)
+  not Done(goal: g, epoch: ep)
+  not Withdrawing(goal: g, seq: k, epoch: ep)
+then
+  assert Op(tag: "withdraw-{g}-{k}-{ep}", op: "inp",
+            fields: [str_f("task"), str_f(g), int_f(k), int_f(ep), any_str(), any_str(), any_str()]) keep
+  assert Withdrawing(goal: g, seq: k, epoch: ep) keep
+end
+
+## We got our own tuple back: no worker had it, so the step never happened.
+rule withdrawn
+  salience procedure
+when
+  r = Reply(status: "ok", fields: f)
+  check str_at(f, 0) == "task"
+  let g = str_at(f, 1)
+  let k = int_at(f, 2)
+  let ep = int_at(f, 3)
+  p = Posted(goal: g, seq: k, epoch: ep)
+  w = Withdrawing(goal: g, seq: k, epoch: ep)
+then
+  retract p
+  retract w
+  retract r
+end
+
+## A report for a goal that no longer has a plan (the trip was replanned) can never be used.
+rule drop_orphan_report
+  salience guard
+when
+  e = Reported(goal: g)
+  not Plan(goal: g)
+then
+  retract e
+end
+
+## --- housekeeping: acknowledgements and errors ---
+
+rule ack
+  salience guard
+when
+  r = Reply(status: "ok", fields: [])
+then
+  retract r
+end
+
+rule ack_subscription
+  salience guard
+when
+  r = Reply(tag: "watch-disruption", status: "ok")
+then
+  retract r
+end
+
+rule ack_none
+  salience guard
+when
+  r = Reply(status: "none")
+then
+  retract r
+end
+
+rule failure
+  salience guard
+when
+  r = Reply(tag: t, status: s & != "ok" & != "none")
+then
+  retract r
+  assert Failed(tag: t, status: s) keep
+end

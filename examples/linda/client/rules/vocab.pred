@@ -1,0 +1,55 @@
+# What a client program says to its host, and hears back.
+#
+# Rules assert Op facts; the host sends each one to the server and retracts it. Each
+# answer comes back as a Reply with the Op's tag. Notifications from `event`
+# subscriptions arrive as Event facts, and the host supplies the time as Tick facts
+# (milliseconds, same clock as the server's lease expiries) once a program subscribes. Fields use the server's (kind, text)
+# encoding; the helpers below keep client rules readable.
+module vocab
+
+template Role: state, input { name: str }
+
+template Op: state, output {
+  tag:    str                                 ## names the answer; unique among pending ops
+  op:     str                                 ## out | in | rd | inp | rdp | eval | event | renew | unevent
+  fields: list[tuple[str, str]] = []
+  args:   list[list[tuple[str, str]]] = []    ## eval: arguments per field
+  target: str = ""                            ## renew, unevent: the subscription
+  lease:  int = 0                             ## event, renew: milliseconds
+  existing: bool = true                       ## event: also deliver tuples already there
+}
+
+template Reply: state, input {
+  tag:    str
+  status: str
+  fields: list[tuple[str, str]] = []
+}
+
+# Only subscription notifications become Event facts. Mailbox overflow terminates
+# the host runner with NotificationOverflow(missed, resync); see docs/linda.md.
+template Event: state, input {
+  sub:    str
+  kind:   str                                 ## match | expired
+  fields: list[tuple[str, str]] = []
+  seq:    int = 0
+}
+
+template Done: state, output { summary: str }
+template Failed: state, output { tag: str; status: str }
+
+fn int_f(n: int) -> tuple[str, str] = ("int", str(n))
+fn str_f(s: str) -> tuple[str, str] = ("str", s)
+fn any_int() -> tuple[str, str] = ("?int", "")
+fn eval_f(name: str) -> tuple[str, str] = ("eval", name)
+
+fn int_at(fields: list[tuple[str, str]], i: int) -> int = int(fields[i].1)
+
+## Any reply that is not "ok" is recorded, so a run never fails silently.
+rule failure
+  salience guard
+when
+  r = Reply(tag: t, status: s & != "ok")
+then
+  retract r
+  assert Failed(tag: t, status: s) keep
+end

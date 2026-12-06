@@ -1,0 +1,63 @@
+;;; Driver written for this port (not SHOP3 code): loads SHOP3 and prints the results the port is
+;;; checked against. Run:  sbcl --noinform --non-interactive --load run_shop3.lisp
+;;; SHOP3 and its dependencies are looked up under /home/user/lisp and /home/user/shop-planner/shop3.
+(require :asdf)
+(asdf:initialize-source-registry
+ '(:source-registry (:tree "/home/user/lisp/") (:tree "/home/user/shop-planner/shop3/") :inherit-configuration))
+(handler-bind ((warning #'muffle-warning)) (asdf:load-system :shop3))
+(in-package :shop-user)
+(setf shop:*define-silently* t)
+(setf *print-pretty* nil)
+(defparameter *src* "/home/user/shop-planner/shop3/shop3/examples/")
+(format t "SHOP3 ~a on ~a ~a~%" shop::*shop-version* (lisp-implementation-type) (lisp-implementation-version))
+
+(defun totals (p &rest args)
+  "Print plans and the Totals line (plans, costs, expansions, inferences) for problem P."
+  (handler-case (let ((r (apply #'find-plans p :verbose 0 args)))
+                  (format t "~a ~s~%  => ~s~%" p args r))
+    (error (e) (format t "~a ~s~%  => ERROR ~a: ~a~%" p args (type-of e)
+                       (substitute #\Space #\Newline (princ-to-string e))))))
+(defmacro show-stats (p &rest args)
+  `(let ((out (with-output-to-string (*standard-output*) (find-plans ,p :verbose :plans ,@args))))
+     (format t "~a ~s~%" ',p ',args)
+     (dolist (l (split-lines out)) (when (or (search "Totals" l) (and (> (length l) 10) (digit-char-p (char (string-left-trim " " l) 0)))) (format t "  ~a~%" l)))))
+(defun split-lines (s)
+  (loop with start = 0 for pos = (position #\Newline s :start start)
+        collect (subseq s start pos) while pos do (setf start (1+ pos))))
+
+(format t "~%### toy/basic-example~%")
+(let ((*standard-output* (make-broadcast-stream))) (load (concatenate 'string *src* "toy/basic-example.lisp")))
+(show-stats 'problem1 :which :first)
+
+(format t "~%### tests/sort-by-tests.lisp domains, tests/plan-num-limit-tests.lisp problem~%")
+(defdomain sort-by ((:method (sorting) (:sort-by ?v (alt ?x ?v)) (!choose-alt ?x))
+                    (:op (!choose-alt ?x) :add ((chosen ?x)))))
+(defdomain sort-by-highest ((:method (sorting) (:sort-by ?v #'> (alt ?x ?v)) (!choose-alt ?x))
+                            (:op (!choose-alt ?x) :add ((chosen ?x)))))
+(defproblem p-low sort-by ((alt a 1) (alt b 2) (alt c 3)) (sorting))
+(defproblem p-high sort-by-highest ((alt a 1) (alt b 2) (alt c 3)) (sorting))
+(dolist (p '(p-low p-high))
+  (totals p :which :first)
+  (totals p :which :first :plan-num-limit 2)
+  (totals p :which :first :plan-num-limit 5)
+  (totals p :which :all))
+
+(format t "~%### examples/axiom-else-bug.lisp~%")
+(let ((*standard-output* (make-broadcast-stream))) (load (concatenate 'string *src* "axiom-else-bug.lisp")))
+(dolist (p '(is-domain-ok testing-labeled-axioms testing-check-constraint this-should-work-if-patch-is-ok))
+  (totals p))
+
+(format t "~%### tests/misc.lisp test-backtrack~%")
+(define-condition %bad-backtrack-cond (error) ())
+(defdomain (test-backtrack :redefine-ok t)
+    ((:- (= ?x ?x) ())
+     (:method (example-with-backtrack ?x) ((foo ?x) (bar ?_y)) ())
+     (:- (foo ?x) ((= ?x 2) (eval (eql ?x 2))) ((eval (error '%bad-backtrack-cond))))))
+(make-problem 'bar22 'test-backtrack '((bar 22)) '(example-with-backtrack 2))
+(make-problem 'empty 'test-backtrack nil '(example-with-backtrack 2))
+(totals 'bar22)
+(totals 'empty)
+
+(format t "~%### toy/ordering-example.lisp, toy/unbound-example.lisp~%")
+(let ((*standard-output* (make-broadcast-stream))) (load (concatenate 'string *src* "toy/ordering-example.lisp")))
+(dolist (p '(p1 p2 p3)) (show-stats p :which :all) (totals p :which :all))

@@ -1,0 +1,205 @@
+# The Checker: replays every learned lemma's derivation before anyone may use it.
+#
+# A lemma tuple is ("lemma.<P>", P, n, kind, literals, derivation). The derivation is
+#   start | antecedent@pivot | antecedent@pivot | …
+# where start is a matrix clause ("m12"), a confirmed lemma ("A:7"), or (cubes only)
+# "model:<literals>", a cube that must be consistent and meet every matrix clause.
+# After the start and after every step the running clause (cube) is ∀-reduced
+# (∃-reduced). A step is Q-resolution (clauses: existential pivot) or consensus (cubes:
+# universal pivot), and must not produce a tautology. The result must equal the claimed
+# literals.
+#
+# A confirmed lemma becomes ("ok", P, "P:n", kind, literals) and is Known, so later
+# derivations may cite it. A failed one becomes ("bad", P, "P:n", reason), and anything
+# citing it fails too.
+module checker (strategy: recency)
+use vocab.*
+use formula.*
+use load.*
+
+template Peer: state, input { name: str }                 ## searchers whose lemmas to check
+template Known: state { id: str; kind: str; lits: list[int] }
+template Rejected: state { id: str }
+template Pending: state {
+  producer: str; id: str; kind: str
+  claim: list[int]                                        ## the literals the lemma claims
+  steps: list[str]
+  i: int                                                  ## next step
+  x: list[int]                                            ## the running clause or cube
+  want: str                                               ## antecedent the next step needs
+  pivot: int
+}
+
+fn step_ref(s: str) -> str = split(s, "@")[0]
+fn step_pivot(s: str) -> int = int(split(s, "@")[1])
+fn want_at(steps: list[str], i: int) -> str = if i < len(steps) then step_ref(steps[i]) else ""
+fn pivot_at(steps: list[str], i: int) -> int = if i < len(steps) then step_pivot(steps[i]) else 0
+fn model_of(s: str) -> list[int] = [int(x) for x in split(split(s, ":")[1], ",") if x != ""]
+fn well_formed(steps: list[str]) -> bool =
+  len(steps) > 0 and all(len(split(s, "@")) == 2 for s in slice(steps, 1, len(steps)))
+
+rule checker_start
+  salience sense
+when
+  Role(name: "checker")
+  not Started(role: "checker")
+then
+  assert Started(role: "checker") keep
+  assert Op(tag: "claim", op: "claim", fields: [s_f("ok")]) keep
+  assert Op(tag: "claim", op: "claim", fields: [s_f("bad")]) keep
+  assert Op(tag: "sub", op: "event", lease: FOREVER,
+            fields: [s_f("formula"), any_i(), any_i(), any_s(), any_s()]) keep
+  assert Op(tag: "sub", op: "event", lease: FOREVER, fields: [s_f("clause.m"), any_i(), any_s()]) keep
+end
+
+rule watch_peer
+  salience sense
+when
+  Started(role: "checker")
+  Peer(name: p)
+then
+  assert Op(tag: "sub", op: "event", lease: FOREVER,
+            fields: [s_f("lemma." + p), any_s(), any_i(), any_s(), any_s(), any_s()]) keep
+end
+
+rule matrix_known
+  salience sense
+when
+  Role(name: "checker")
+  Clause(id: c, lits: ls, origin: "m")
+then
+  assert Known(id: c, kind: "clause", lits: ls) keep
+end
+
+rule receive_lemma
+  salience sense
+when
+  e = Event(fields: f)
+  check starts_with(head(f), "lemma.")
+  Role(name: "checker")
+  Loaded()
+then
+  retract e
+  assert Pending(producer: f[1].1, id: f[1].1 + ":" + f[2].1, kind: f[3].1,
+                 claim: canon(parse_lits(f[4].1)), steps: split(f[5].1, "|"),
+                 i: 0, x: [], want: split(f[5].1, "|")[0], pivot: 0) keep
+end
+
+# ---- the start ---------------------------------------------------------------------------
+
+rule start_model
+when
+  p = Pending(i: 0, kind: "cube", want: w, steps: st)
+  check starts_with(w, "model:") and well_formed(st)
+  Matrix(clauses: mc)
+  Formula(nvars: n, qs: qs, bs: bs)
+  check valid_model(model_of(w), mc, n)
+then
+  modify p(i: 1, x: reduce(model_of(w), "cube", qs, bs), want: want_at(st, 1), pivot: pivot_at(st, 1))
+end
+
+rule start_known
+when
+  p = Pending(i: 0, kind: k, want: w, steps: st)
+  check well_formed(st)
+  Known(id: w, kind: k, lits: ls)
+  Formula(qs: qs, bs: bs)
+then
+  modify p(i: 1, x: reduce(ls, k, qs, bs), want: want_at(st, 1), pivot: pivot_at(st, 1))
+end
+
+# ---- the steps ---------------------------------------------------------------------------
+
+rule step
+when
+  p = Pending(i: i & > 0, kind: k, x: x, want: w, pivot: v, steps: st)
+  check i < len(st)
+  Known(id: w, kind: k, lits: ls)
+  Formula(qs: qs, bs: bs)
+  check valid_step(x, ls, v, k, qs)
+then
+  modify p(i: i + 1, x: reduce(resolve(x, ls, v), k, qs, bs), want: want_at(st, i + 1),
+           pivot: pivot_at(st, i + 1))
+end
+
+rule confirm
+when
+  p = Pending(producer: pr, id: id, kind: k, claim: cl, i: i, x: x, steps: st)
+  check i == len(st) and i > 0 and x == cl
+then
+  retract p
+  assert Known(id: id, kind: k, lits: x) keep
+  assert Op(tag: "ok", op: "out", fields: [s_f("ok"), s_f(pr), s_f(id), s_f(k), s_f(show_lits(x))]) keep
+  assert Trace(event: "confirm", origin: pr) keep
+end
+
+# ---- rejections ----------------------------------------------------------------------------
+
+template Reject: state { pending: str; why: str }
+
+rule reject_result
+when
+  p = Pending(id: id, i: i, x: x, claim: cl, steps: st)
+  check i == len(st) and i > 0 and x != cl
+then
+  assert Reject(pending: id, why: "derivation gives " + show_lits(x) + ", lemma claims " + show_lits(cl)) keep
+end
+
+rule reject_step
+when
+  p = Pending(id: id, i: i & > 0, kind: k, x: x, want: w, pivot: v, steps: st)
+  check i < len(st)
+  Known(id: w, kind: k, lits: ls)
+  Formula(qs: qs, bs: bs)
+  check not valid_step(x, ls, v, k, qs)
+then
+  assert Reject(pending: id, why: "step " + str(i) + " (" + w + "@" + str(v) + ") is not a valid step") keep
+end
+
+rule reject_kind
+when
+  p = Pending(id: id, kind: k, want: w)
+  Known(id: w, kind: != k)
+then
+  assert Reject(pending: id, why: w + " is not a " + k) keep
+end
+
+rule reject_cited
+when
+  p = Pending(id: id, want: w)
+  Rejected(id: w)
+then
+  assert Reject(pending: id, why: "cites rejected " + w) keep
+end
+
+rule reject_model
+when
+  p = Pending(id: id, i: 0, want: w)
+  check starts_with(w, "model:")
+  Matrix(clauses: mc)
+  Formula(nvars: n)
+  check p.kind != "cube" or not valid_model(model_of(w), mc, n)
+then
+  assert Reject(pending: id, why: "model cube is inconsistent or misses a clause") keep
+end
+
+rule reject_malformed
+when
+  p = Pending(id: id, i: 0, steps: st)
+  check not well_formed(st)
+then
+  assert Reject(pending: id, why: "malformed derivation") keep
+end
+
+rule rejected
+  salience guard
+when
+  r = Reject(pending: id, why: why)
+  p = Pending(id: id, producer: pr)
+then
+  retract r
+  retract p
+  assert Rejected(id: id) keep
+  assert Op(tag: "bad", op: "out", fields: [s_f("bad"), s_f(pr), s_f(id), s_f(why)]) keep
+  assert Trace(event: "reject", origin: pr) keep
+end

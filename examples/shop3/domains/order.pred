@@ -1,0 +1,47 @@
+## Binding order, the SHOP 1.6.2 port's "order" toy domain, written as two separate methods and run
+## on real SHOP3 (oracle/cases.lisp, cases order-1 and order-2).
+##
+## (:method (pick) ((p ?x) (eval t) (q ?y) (r ?z)) ((!use ?x ?y ?z)))
+## (:method (pick) (:first (q ?y) (p ?x)) ((!use2 ?x ?y)))
+## (:operator (!use ?x ?y ?z) () ((p ?x) (q ?y)) ((q ?y) (s ?z)))
+## (:operator (!use2 ?x ?y) () ((p ?x)) ())
+module derive
+use vocab.*
+
+rule order_pick_1
+when
+  Head(plan: p, domain: "order", task: t, name: "pick")
+  Holds(plan: p, pred: "p", n: 1, a0: x, seq: q1, deleted: none)
+  Holds(plan: p, pred: "q", n: 1, a0: y, seq: q2, deleted: none)
+  Holds(plan: p, pred: "r", n: 1, a0: z, seq: q3, deleted: none)
+then
+  assert Option(plan: p, task: t, group: "{t}/pick/1", brank: [1.0, fl(q1), fl(q2), fl(q3)],
+                subs: seq_subs([("!use", [x, y, z], [])]))
+end
+
+rule order_pick_2
+when
+  Head(plan: p, domain: "order", task: t, name: "pick")
+  Holds(plan: p, pred: "q", n: 1, a0: y, seq: q1, deleted: none)
+  Holds(plan: p, pred: "p", n: 1, a0: x, seq: q2, deleted: none)
+then
+  assert Option(plan: p, task: t, group: "{t}/pick/2", first: true, brank: [2.0, newest(q1), newest(q2)],
+                subs: seq_subs([("!use2", [x, y], [])]))
+end
+
+rule order_use
+when
+  Head(plan: p, domain: "order", task: t, name: "!use", args: xs, nums: ns)
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [0.0], kind: "op", oname: "!use",
+                oargs: xs, onums: ns, dels: [("p", [xs[0]], none), ("q", [xs[1]], none)],
+                adds: [("q", [xs[1]], none), ("s", [xs[2]], none)])
+end
+
+rule order_use2
+when
+  Head(plan: p, domain: "order", task: t, name: "!use2", args: xs, nums: ns)
+then
+  assert Option(plan: p, task: t, group: "{t}/op", first: true, brank: [0.0], kind: "op", oname: "!use2",
+                oargs: xs, onums: ns, dels: [("p", [xs[0]], none)])
+end

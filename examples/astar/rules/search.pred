@@ -1,0 +1,127 @@
+# A* search as rules over Node and Candidate facts.
+#
+#   start    : seed the open list with the start node
+#   select   : take the open node with the lowest f (ties: lowest h) and expand it
+#   relax    : candidates become new nodes, improve existing ones, or are dropped
+#   goal     : selecting the goal ends the search
+#
+# Candidate rules outrank selection (bands sense > guard > procedure), so every
+# candidate from one expansion is settled before the next node is chosen.
+module search (strategy: recency)
+use vocab.*
+
+rule start
+  salience procedure
+when
+  Start(x: sx, y: sy)
+  Goal(x: gx, y: gy)
+  not Search()
+then
+  assert Search(status: "running") keep
+  assert Node(x: sx, y: sy, g: 0, h: octile(sx, sy, gx, gy), f: octile(sx, sy, gx, gy),
+              px: NO_PARENT, py: NO_PARENT, status: "open") keep
+end
+
+## The goal is the cheapest open node: the search is over.
+rule reach_goal
+  salience procedure
+when
+  s = Search(status: "running")
+  Goal(x: gx, y: gy)
+  n = Node(x: gx, y: gy, status: "open", f: f)
+  not Node(status: "open", f: < f)
+  not Candidate()
+then
+  modify s(status: "found")
+  modify n(status: "closed")
+  assert Trace(x: gx, y: gy, cells: [[gx, gy]]) keep
+end
+
+## Expand the open node with the lowest f; break ties on the lower h.
+rule expand
+  salience procedure
+when
+  Search(status: "running")
+  Grid(width: w, height: h)
+  Goal(x: gx, y: gy)
+  n = Node(x: x, y: y, g: g, f: f, h: hn, status: "open")
+  check not (x == gx and y == gy)
+  not Node(status: "open", f: < f)
+  not Node(status: "open", f: f, h: < hn)
+  not Candidate()
+then
+  modify n(status: "closed")
+  for m in moves(x, y, w, h) {
+    assert Candidate(x: m[0], y: m[1], g: g + m[2], px: x, py: y) keep
+  }
+end
+
+## No open nodes left and the goal was never selected.
+rule exhausted
+  salience procedure
+when
+  s = Search(status: "running")
+  not Node(status: "open")
+  not Candidate()
+then
+  modify s(status: "failed")
+  assert NoPath(reason: "every reachable cell was explored") keep
+end
+
+# ---- relaxing candidates -------------------------------------------------------
+
+rule drop_wall
+  salience sense
+when
+  c = Candidate(x: x, y: y)
+  Wall(x: x, y: y)
+then
+  retract c
+end
+
+## A diagonal step may not cut the corner of a wall.
+rule drop_corner_cut
+  salience sense
+when
+  c = Candidate(x: x, y: y, px: px, py: py)
+  check p_diagonal(x, y, px, py)
+  any {
+    Wall(x: px, y: y)
+  } or {
+    Wall(x: x, y: py)
+  }
+then
+  retract c
+end
+
+rule new_node
+  salience guard
+when
+  Goal(x: gx, y: gy)
+  c = Candidate(x: x, y: y, g: g, px: px, py: py)
+  not Node(x: x, y: y)
+then
+  retract c
+  assert Node(x: x, y: y, g: g, h: octile(x, y, gx, gy), f: g + octile(x, y, gx, gy),
+              px: px, py: py, status: "open") keep
+end
+
+## A cheaper way to reach a known node: update it (and reopen it if closed).
+rule better_path
+  salience guard
+when
+  c = Candidate(x: x, y: y, g: g, px: px, py: py)
+  n = Node(x: x, y: y, g: > g, h: h)
+then
+  retract c
+  modify n(g: g, f: g + h, px: px, py: py, status: "open")
+end
+
+rule worse_path
+  salience guard
+when
+  c = Candidate(x: x, y: y, g: g)
+  Node(x: x, y: y, g: <= g)
+then
+  retract c
+end

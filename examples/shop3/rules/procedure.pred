@@ -1,0 +1,524 @@
+## The SHOP loop: open a choice point at every step, commit to the best untried move (reduce a
+## ready task by a method, or apply an operator), and on a dead end unwind the trail to the latest
+## choice point. The moves are derived (`derive`); this module acts on them.
+##
+## Bands: operator effects are applied first (sense, guard), then unwinding (obligation), then
+## the search moves (procedure), and dead ends last (cleanup), so a dead end is declared only
+## when no move is possible.
+module procedure (strategy: means_ends)
+use vocab.*
+
+# ---- moves ------------------------------------------------------------------------------
+
+rule open_choice
+when
+  Agenda(plan: p, step: s, ops: ops)
+  Head(plan: p, step: s)
+  not ChoicePoint(plan: p, step: s)
+  not Backtrack(plan: p)
+then
+  assert ChoicePoint(plan: p, step: s, ops: ops, tried: []) keep
+end
+
+## Start on the next task: the first ready task whose predecessors in SHOP3's list are all used
+## up. Its moves are frozen as they stand now.
+rule visit
+  salience guard
+when
+  Agenda(plan: p, step: s)
+  cp = ChoicePoint(plan: p, step: s, tried: tried)
+  Head(plan: p, step: s, task: t, rank0: r)
+  not Visited(plan: p, step: s, task: t)
+  not {
+    Head(plan: p, step: s, task: t2, rank0: r2)
+    check r2 < r
+    not Visited(plan: p, step: s, task: t2)
+  }
+  not {
+    Head(plan: p, step: s, task: t3, rank0: r3)
+    check r3 < r
+    Move(plan: p, step: s, task: t3, group: g3, choice: c3)
+    check untried(tried, g3, c3)
+  }
+  not Effect(plan: p)
+  not ProtEffect(plan: p)
+  not Backtrack(plan: p)
+then
+  assert Visited(plan: p, step: s, task: t, frozen: false) keep
+end
+
+rule freeze
+  salience guard
+when
+  Visited(plan: p, step: s, task: t, frozen: false)
+  Applicable(plan: p, task: t, group: g, choice: c, rank: r, kind: k, subs: ss, rootkind: rk, oname: n,
+             oargs: oa, onums: on, dels: ds, adds: ad, cost: cost, pdel: pd, padd: pa)
+  not Move(plan: p, step: s, task: t, group: g, choice: c)
+  not Backtrack(plan: p)
+then
+  assert Move(plan: p, step: s, task: t, group: g, choice: c, rank: r, kind: k, subs: ss, rootkind: rk,
+              oname: n, oargs: oa, onums: on, dels: ds, adds: ad, cost: cost, pdel: pd, padd: pa) keep
+end
+
+## Once every move of the task has been copied, the set is final: later undo does not add to it.
+rule freeze_done
+  salience obligation
+when
+  v = Visited(plan: p, frozen: false)
+  not Backtrack(plan: p)
+then
+  modify v(frozen: true)
+end
+
+## A task is released: it joins SHOP's top-task list. (SHOP never lists a task that was removed from the
+## network before it was released.)
+rule entry_create
+  salience guard
+when
+  Agenda(plan: p, step: s)
+  Open(plan: p, node: n, at: == s)
+  Task(plan: p, id: n, kind: "task", name: nm, args: xs, nums: ns, imm: m, key: k)
+  not Reduced(plan: p, node: n)
+  not Applied(plan: p, node: n)
+  not Ent(plan: p, node: n)
+  not Backtrack(plan: p)
+then
+  assert Ent(plan: p, node: n, name: nm, args: xs, nums: ns, imm: m, rank0: [fl(s)] + k, at: s, gone: none) keep
+end
+
+## The lowest-ranked untried move wins: the first ready task, its first method, binding and
+## alternative. Reducing a task makes it the group of its method's task list.
+rule commit_method
+when
+  a  = Agenda(plan: p, step: s)
+  cp = ChoicePoint(plan: p, step: s, tried: tried)
+  Move(plan: p, step: s, task: t, group: g, choice: c, rank: r, kind: "method", subs: subs, rootkind: rk)
+  check untried(tried, g, c)
+  not {
+    Move(plan: p, step: s, group: g2, choice: c2, rank: r2)
+    check r2 < r and untried(tried, g2, c2)
+  }
+  Task(plan: p, id: t, name: n0, args: a0, nums: u0, imm: i0)
+  e = Ent(plan: p, name: n0, args: a0, nums: u0, imm: i0, gone: none, rank0: r0)
+  not {
+    Ent(plan: p, name: n0, args: a0, nums: u0, imm: i0, gone: none, rank0: r1)
+    check r1 < r0
+  }
+  Host(plan: p, task: t, node: x, depth: d, key: kk)
+  sp = Spent(plan: p, commits: nc)
+  not Backtrack(plan: p)
+then
+  modify sp(commits: nc + 1)
+  modify cp(tried: tried + ["{g}|{c}"])
+  modify e(gone: s + 1)
+  assert Reduced(plan: p, node: x, at: s + 1, kind: rk) keep
+  for i in range(len(subs)) {
+    assert Task(plan: p, id: node_id(x, subs[i].4), name: subs[i].1, args: subs[i].2, nums: subs[i].3,
+                depth: d + 1, created: s + 1, parent: node_id(x, parent_path(subs[i].4)),
+                idx: subs[i].4[len(subs[i].4) - 1], kind: subs[i].0, imm: subs[i].6,
+                key: kk + path_key(subs[i].4)) keep
+  }
+  modify a(step: s + 1)
+end
+
+## Applying an operator: its deletes, then its adds, in SHOP3's processing order (the reverse of
+## the order written), its protections, and the plan step.
+rule commit_op
+when
+  a  = Agenda(plan: p, step: s, ops: ops)
+  cp = ChoicePoint(plan: p, step: s, tried: tried)
+  Move(plan: p, step: s, task: t, group: g, choice: c, rank: r, kind: "op", oname: n, oargs: oa,
+       onums: on, dels: ds, adds: ad, cost: cost, pdel: pd, padd: pa)
+  check untried(tried, g, c)
+  not {
+    Move(plan: p, step: s, group: g2, choice: c2, rank: r2)
+    check r2 < r and untried(tried, g2, c2)
+  }
+  Task(plan: p, id: t, name: n0, args: a0, nums: u0, imm: i0)
+  e = Ent(plan: p, name: n0, args: a0, nums: u0, imm: i0, gone: none, rank0: r0)
+  not {
+    Ent(plan: p, name: n0, args: a0, nums: u0, imm: i0, gone: none, rank0: r1)
+    check r1 < r0
+  }
+  Host(plan: p, task: t, node: x, real: rl)
+  sp = Spent(plan: p, commits: nc)
+  not Backtrack(plan: p)
+then
+  modify sp(commits: nc + 1)
+  modify cp(tried: tried + ["{g}|{c}"])
+  modify e(gone: s + 1)
+  for _k in range(if rl then 1 else 0) {
+    assert Applied(plan: p, node: x, at: s + 1) keep
+  }
+  for i in range(len(ds)) {
+    assert Effect(plan: p, step: s + 1, i: i, kind: "del", pred: ds[len(ds) - 1 - i].0,
+                  args: ds[len(ds) - 1 - i].1, val: ds[len(ds) - 1 - i].2) keep
+  }
+  for i in range(len(ad)) {
+    assert Effect(plan: p, step: s + 1, i: i, kind: "add", pred: ad[len(ad) - 1 - i].0,
+                  args: ad[len(ad) - 1 - i].1, val: ad[len(ad) - 1 - i].2) keep
+  }
+  for i in range(len(pd)) {
+    assert ProtEffect(plan: p, step: s + 1, i: i, kind: "del", pred: pd[i].0, args: pd[i].1, neg: pd[i].2) keep
+  }
+  for i in range(len(pa)) {
+    assert ProtEffect(plan: p, step: s + 1, i: i, kind: "add", pred: pa[i].0, args: pa[i].1, neg: pa[i].2) keep
+  }
+  modify a(step: s + 1, ops: ops + [(s + 1, n, oa, on, cost)])
+end
+
+## Every task is done: a plan is found. Every plan is recorded as a Solution, numbered in the
+## order found, without the internal (!!) operators. "first" mode stops once `limit` plans are
+## recorded (SHOP3 :plan-num-limit); otherwise the search backtracks for the next plan. Finding
+## a plan is not a failure, so it does not count against the backtrack budget.
+rule plan_recorded_more
+when
+  Agenda(plan: p, step: s, ops: ops)
+  pl = Plan(plan: p, mode: m, status: "searching", found: n, limit: lim)
+  not Ent(plan: p, gone: none)
+  not {
+    Open(plan: p, node: nd, at: == s)
+    Task(plan: p, id: nd, kind: "task")
+    not Reduced(plan: p, node: nd)
+    not Applied(plan: p, node: nd)
+    not Ent(plan: p, node: nd)
+  }
+  check m == "all" or n + 1 < lim
+  not Effect(plan: p)
+  not ProtEffect(plan: p)
+  not Backtrack(plan: p)
+then
+  assert Solution(plan: p, n: n + 1, cost: sum([o.4 for o in ops]), ops: [o for o in ops if not starts_with(o.1, "!!")]) keep
+  modify pl(found: n + 1)
+  assert Backtrack(plan: p, counted: true) keep
+end
+
+rule plan_recorded_last
+when
+  Agenda(plan: p, step: s, ops: ops)
+  pl = Plan(plan: p, mode: "first", status: "searching", found: n, limit: lim)
+  not Ent(plan: p, gone: none)
+  not {
+    Open(plan: p, node: nd, at: == s)
+    Task(plan: p, id: nd, kind: "task")
+    not Reduced(plan: p, node: nd)
+    not Applied(plan: p, node: nd)
+    not Ent(plan: p, node: nd)
+  }
+  check n + 1 >= lim
+  not Effect(plan: p)
+  not ProtEffect(plan: p)
+  not Backtrack(plan: p)
+then
+  assert Solution(plan: p, n: n + 1, cost: sum([o.4 for o in ops]), ops: [o for o in ops if not starts_with(o.1, "!!")]) keep
+  modify pl(status: "solved", found: n + 1)
+end
+
+# ---- operator effects ---------------------------------------------------------------------------
+
+rule apply_delete
+  salience sense
+when
+  e = Effect(plan: p, step: s, i: i, kind: "del", pred: pr, args: xs, val: v)
+  h = Holds(plan: p, pred: pr, args: xs, val: v, deleted: none)
+then
+  modify h(deleted: s, dk: s * 1000 + i)
+  retract e
+end
+
+rule drop_delete
+  salience sense
+when
+  e = Effect(plan: p, kind: "del", pred: pr, args: xs, val: v)
+  not Holds(plan: p, pred: pr, args: xs, val: v, deleted: none)
+then
+  retract e
+end
+
+## Each added atom goes to the end of SHOP3's list: the next seq.
+rule apply_add
+  salience guard
+when
+  e = Effect(plan: p, step: s, i: i, kind: "add", pred: pr, args: xs, val: v)
+  not Effect(plan: p, kind: "del")
+  not Effect(plan: p, kind: "add", i: < i)
+  not Holds(plan: p, pred: pr, args: xs, val: v, deleted: none)
+  q = Seq(plan: p, next: n)
+then
+  assert Holds(plan: p, pred: pr, n: len(xs), a0: arg(xs, 0), a1: arg(xs, 1), a2: arg(xs, 2),
+               args: xs, val: v, seq: n, added: s, deleted: none, dk: none) keep
+  modify q(next: n + 1)
+  retract e
+end
+
+rule drop_add
+  salience guard
+when
+  e = Effect(plan: p, i: i, kind: "add", pred: pr, args: xs, val: v)
+  not Effect(plan: p, kind: "del")
+  not Effect(plan: p, kind: "add", i: < i)
+  Holds(plan: p, pred: pr, args: xs, val: v, deleted: none)
+then
+  retract e
+end
+
+# ---- protections ----------------------------------------------------------------------------------
+
+## A (:protection a) in a delete list retires one protection of a, if there is one.
+rule apply_prot_delete
+  salience sense
+when
+  e  = ProtEffect(plan: p, step: s, kind: "del", pred: pr, args: xs, neg: ng)
+  pt = Prot(plan: p, pred: pr, args: xs, neg: ng, deleted: none)
+then
+  modify pt(deleted: s)
+  retract e
+end
+
+rule drop_prot_delete
+  salience sense
+when
+  e = ProtEffect(plan: p, kind: "del", pred: pr, args: xs, neg: ng)
+  not Prot(plan: p, pred: pr, args: xs, neg: ng, deleted: none)
+then
+  retract e
+end
+
+## A new protection starts to count at the next step: the operator that adds it is not checked
+## against it (SHOP3 adds protections after the check).
+rule apply_prot_add
+  salience guard
+when
+  e = ProtEffect(plan: p, step: s, kind: "add", pred: pr, args: xs, neg: ng)
+  not ProtEffect(plan: p, kind: "del")
+  not Effect(plan: p)
+then
+  assert Prot(plan: p, pred: pr, args: xs, neg: ng, added: s, deleted: none) keep
+  retract e
+end
+
+## After an operator's effects: every protection still in force must still hold. If not, the
+## operator is not applicable, which is a dead end for this move.
+rule prot_violated_positive
+  salience obligation
+when
+  Agenda(plan: p, step: s)
+  Prot(plan: p, pred: pr, args: xs, neg: false, added: < s, deleted: none)
+  not Holds(plan: p, pred: pr, args: xs, deleted: none)
+  not Effect(plan: p)
+  not ProtEffect(plan: p, kind: "del")
+  sp = Spent(plan: p, rejected: nr)
+  not Backtrack(plan: p)
+then
+  modify sp(rejected: nr + 1)
+  assert Backtrack(plan: p) keep
+end
+
+rule prot_violated_negative
+  salience obligation
+when
+  Agenda(plan: p, step: s)
+  Prot(plan: p, pred: pr, args: xs, neg: true, added: < s, deleted: none)
+  Holds(plan: p, pred: pr, args: xs, deleted: none)
+  not Effect(plan: p)
+  not ProtEffect(plan: p, kind: "del")
+  sp = Spent(plan: p, rejected: nr)
+  not Backtrack(plan: p)
+then
+  modify sp(rejected: nr + 1)
+  assert Backtrack(plan: p) keep
+end
+
+# ---- dead ends ----------------------------------------------------------------------------
+## The rule sits in the cleanup band: if a commit could fire, it fires first and moves the agenda,
+## which withdraws the heads and the moves and with them this instantiation.
+
+## Every ready task has been tried and none has an untried move left.
+rule dead_end
+  salience cleanup
+when
+  Agenda(plan: p, step: s)
+  Head(plan: p, step: s)
+  cp = ChoicePoint(plan: p, step: s, tried: tried)
+  not {
+    Head(plan: p, step: s, task: t)
+    not Visited(plan: p, step: s, task: t)
+  }
+  not {
+    Move(plan: p, step: s, group: g, choice: c)
+    check untried(tried, g, c)
+  }
+  not Backtrack(plan: p)
+then
+  retract cp
+  assert Backtrack(plan: p) keep
+end
+
+# ---- unwinding ----------------------------------------------------------------------------
+
+rule count_backtrack
+  salience obligation
+when
+  b  = Backtrack(plan: p, counted: false)
+  sp = Spent(plan: p, backtracks: n)
+then
+  modify b(counted: true)
+  modify sp(backtracks: n + 1)
+end
+
+## The latest surviving choice point.
+rule choose_target
+  salience obligation
+when
+  b = Backtrack(plan: p, to: -1, counted: true)
+  ChoicePoint(plan: p, step: k)
+  not ChoicePoint(plan: p, step: > k)
+then
+  modify b(to: k)
+end
+
+## No choice point is left: unwind everything and finish.
+rule search_exhausted
+  salience obligation
+when
+  b = Backtrack(plan: p, to: -1, counted: true)
+  not ChoicePoint(plan: p)
+then
+  modify b(to: 0, final: true)
+end
+
+rule undo_add
+  salience obligation
+when
+  Backtrack(plan: p, to: k & >= 0)
+  h = Holds(plan: p, added: > k)
+then
+  retract h
+end
+
+## SHOP3 undoes the newest change first and pushes a deleted atom back on the front of its list,
+## so the atom comes back as the newest: it gets a fresh seq, latest deletion first.
+## `deleted: > k` is undefined for a current atom (deleted: none), so it skips it (spec §6.6).
+rule undo_delete
+  salience obligation
+when
+  Backtrack(plan: p, to: k & >= 0)
+  h = Holds(plan: p, added: <= k, deleted: > k, dk: m)
+  not Holds(plan: p, added: <= k, deleted: > k, dk: > m)
+  q = Seq(plan: p, next: n)
+then
+  modify h(deleted: none, dk: none, seq: n)
+  modify q(next: n + 1)
+end
+
+rule undo_task
+  salience obligation
+when
+  Backtrack(plan: p, to: k & >= 0)
+  t = Task(plan: p, created: > k)
+then
+  retract t
+end
+
+rule undo_reduced
+  salience obligation
+when
+  Backtrack(plan: p, to: k & >= 0)
+  r = Reduced(plan: p, at: > k)
+then
+  retract r
+end
+
+rule undo_applied
+  salience obligation
+when
+  Backtrack(plan: p, to: k & >= 0)
+  r = Applied(plan: p, at: > k)
+then
+  retract r
+end
+
+rule undo_prot_add
+  salience obligation
+when
+  Backtrack(plan: p, to: k & >= 0)
+  r = Prot(plan: p, added: > k)
+then
+  retract r
+end
+
+rule undo_prot_delete
+  salience obligation
+when
+  Backtrack(plan: p, to: k & >= 0)
+  r = Prot(plan: p, added: <= k, deleted: > k)
+then
+  modify r(deleted: none)
+end
+
+rule undo_move
+  salience obligation
+when
+  Backtrack(plan: p, to: k & >= 0)
+  m = Move(plan: p, step: > k)
+then
+  retract m
+end
+
+rule undo_visited
+  salience obligation
+when
+  Backtrack(plan: p, to: k & >= 0)
+  v = Visited(plan: p, step: > k)
+then
+  retract v
+end
+
+rule undo_entry
+  salience obligation
+when
+  Backtrack(plan: p, to: k & >= 0)
+  e = Ent(plan: p, at: > k)
+then
+  retract e
+end
+
+rule undo_entry_gone
+  salience obligation
+when
+  Backtrack(plan: p, to: k & >= 0)
+  e = Ent(plan: p, at: <= k, gone: > k)
+then
+  modify e(gone: none)
+end
+
+rule undo_choice
+  salience obligation
+when
+  Backtrack(plan: p, to: k & >= 0)
+  c = ChoicePoint(plan: p, step: > k)
+then
+  retract c
+end
+
+## Once everything after step k is undone, put the agenda back as it was at the choice point.
+## The network, heads and moves re-derive from the restored facts, and the commit tries the next
+## move, or the choice point fails in turn.
+rule resume
+when
+  b  = Backtrack(plan: p, to: k & >= 0, final: false)
+  ChoicePoint(plan: p, step: k, ops: ops)
+  a  = Agenda(plan: p)
+then
+  retract b
+  modify a(step: k, ops: ops)
+end
+
+rule finish
+when
+  b  = Backtrack(plan: p, to: k & >= 0, final: true)
+  pl = Plan(plan: p, status: "searching", found: n)
+then
+  retract b
+  modify pl(status: if n > 0 then "solved" else "failed")
+end

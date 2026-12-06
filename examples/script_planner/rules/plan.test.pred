@@ -1,0 +1,174 @@
+use vocab.*
+
+test "the cheapest feasible script is chosen" {
+  given {
+    Holds(cond: "has money")
+    Holds(cond: "has phone")
+    Holds(cond: "has food at home")
+    Goal(id: "g1", agent: "ann", cond: "fed")
+  }
+  run
+  expect Candidate(goal: "g1", script: "restaurant", cost: 20)
+  expect Candidate(goal: "g1", script: "order_takeout", cost: 15)
+  expect Candidate(goal: "g1", script: "cook_at_home", cost: 10)
+  expect Plan(goal: "g1", script: "cook_at_home", status: "active")
+  expect Next(goal: "g1", seq: 1, action: "cook")
+}
+
+test "a script whose entry condition fails is blocked, and the next cheapest is used" {
+  given {
+    Holds(cond: "has money")
+    Holds(cond: "has phone")
+    Goal(id: "g1", agent: "ann", cond: "fed")
+  }
+  run
+  expect Blocked(goal: "g1", script: "cook_at_home", why: "needs 'has food at home'")
+  expect no Candidate(goal: "g1", script: "cook_at_home")
+  expect Plan(goal: "g1", script: "order_takeout")
+}
+
+test "every entry condition must hold" {
+  given {
+    Holds(cond: "has phone")
+    Goal(id: "g1", agent: "ann", cond: "fed")
+  }
+  run
+  expect Blocked(goal: "g1", script: "order_takeout", why: "needs 'has money'")
+  expect NoPlan(goal: "g1", cond: "fed")
+}
+
+test "the plan is followed step by step to the goal" {
+  given {
+    Holds(cond: "has money")
+    Goal(id: "g1", agent: "ann", cond: "fed")
+  }
+  run
+  expect Plan(goal: "g1", script: "restaurant")
+  expect Next(goal: "g1", seq: 1, action: "enter")
+  hook report { Reported(goal: "g1", action: "enter") }
+  expect Next(goal: "g1", seq: 2, action: "order")
+  expect no Next(goal: "g1", seq: 1)
+  hook report { Reported(goal: "g1", action: "order") }
+  hook report { Reported(goal: "g1", action: "eat") }
+  hook report { Reported(goal: "g1", action: "pay") }
+  expect Next(goal: "g1", seq: 5, action: "leave")
+  expect no Achieved(goal: "g1")
+  hook report { Reported(goal: "g1", action: "leave") }
+  expect Plan(goal: "g1", script: "restaurant", status: "complete")
+  expect Holds(cond: "fed")
+  expect Achieved(goal: "g1", cond: "fed")
+  expect no Next(goal: "g1")
+  expect no NoPlan(goal: "g1")
+}
+
+test "a report that is not the next action is ignored" {
+  given {
+    Holds(cond: "has money")
+    Goal(id: "g1", agent: "ann", cond: "fed")
+  }
+  run
+  hook report { Reported(goal: "g1", action: "eat") }
+  expect Next(goal: "g1", seq: 1, action: "enter")
+  expect no Done(goal: "g1")
+}
+
+test "a failed step rules the script out and replans from the start" {
+  given {
+    Holds(cond: "has money")
+    Holds(cond: "has phone")
+    Goal(id: "g1", agent: "ann", cond: "fed")
+  }
+  run
+  expect Plan(goal: "g1", script: "order_takeout")
+  hook report { Reported(goal: "g1", action: "call") }
+  expect Next(goal: "g1", seq: 2, action: "pay")
+  hook report { Reported(goal: "g1", action: "pay", ok: false) }
+  expect Excluded(goal: "g1", script: "order_takeout")
+  expect Blocked(goal: "g1", script: "order_takeout", why: "already failed for this goal")
+  expect Plan(goal: "g1", script: "restaurant", status: "active")
+  expect Next(goal: "g1", seq: 1, action: "enter")
+  expect Done(goal: "g1", script: "order_takeout", seq: 1)
+}
+
+test "when the last script fails there is no plan" {
+  given {
+    Holds(cond: "has money")
+    Goal(id: "g1", agent: "ann", cond: "fed")
+  }
+  run
+  hook report { Reported(goal: "g1", action: "enter", ok: false) }
+  expect no Plan(goal: "g1")
+  expect NoPlan(goal: "g1", cond: "fed")
+  expect no Next(goal: "g1")
+}
+
+test "a goal with no plan is planned as soon as the world allows" {
+  given {
+    Goal(id: "g1", agent: "ann", cond: "fed")
+  }
+  run
+  expect NoPlan(goal: "g1", cond: "fed")
+  assert Holds(cond: "has money")
+  run
+  expect retracted NoPlan(goal: "g1")
+  expect Plan(goal: "g1", script: "restaurant")
+}
+
+test "a goal that already holds needs no plan" {
+  given {
+    Holds(cond: "fed")
+    Holds(cond: "has money")
+    Goal(id: "g1", agent: "ann", cond: "fed")
+  }
+  run
+  expect no Plan(goal: "g1")
+  expect no NoPlan(goal: "g1")
+}
+
+test "goals are planned independently" {
+  given {
+    Holds(cond: "has money")
+    Holds(cond: "has food at home")
+    Goal(id: "g1", agent: "ann", cond: "fed")
+    Goal(id: "g2", agent: "bob", cond: "fed")
+  }
+  run
+  expect Plan(goal: "g1", script: "cook_at_home")
+  expect Plan(goal: "g2", script: "cook_at_home")
+  hook report { Reported(goal: "g1", action: "cook") }
+  expect Next(goal: "g1", seq: 2, action: "eat")
+  expect Next(goal: "g2", seq: 1, action: "cook")
+  hook report { Reported(goal: "g2", action: "cook", ok: false) }
+  expect Plan(goal: "g2", script: "restaurant")
+  expect Plan(goal: "g1", script: "cook_at_home")
+  expect Next(goal: "g1", seq: 2, action: "eat")
+}
+
+test "equal costs break ties by script name" {
+  given {
+    Goal(id: "g1", agent: "ann", cond: "warm")
+    Script(name: "b_fire", cost: 5)
+    Script(name: "a_blanket", cost: 5)
+    Result(script: "b_fire", cond: "warm")
+    Result(script: "a_blanket", cond: "warm")
+  }
+  run
+  expect Plan(goal: "g1", script: "a_blanket")
+}
+
+test "one report advances one step, even when the next step repeats the action" {
+  given {
+    Goal(id: "g1", agent: "ann", cond: "soup")
+    Script(name: "make_soup", cost: 1)
+    Result(script: "make_soup", cond: "soup")
+    Step(script: "make_soup", seq: 1, action: "stir", role: "self")
+    Step(script: "make_soup", seq: 2, action: "stir", role: "self")
+    Step(script: "make_soup", seq: 3, action: "serve", role: "self")
+  }
+  run
+  hook report { Reported(goal: "g1", action: "stir") }
+  expect Next(goal: "g1", seq: 2, action: "stir")
+  expect no Done(goal: "g1", seq: 2)
+  hook report { Reported(goal: "g1", action: "stir") }
+  expect Next(goal: "g1", seq: 3, action: "serve")
+}

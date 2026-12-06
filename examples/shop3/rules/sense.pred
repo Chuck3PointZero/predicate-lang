@@ -1,0 +1,29 @@
+## Turn a PlanRequest into the plan, the root of the task network, the agenda and the initial world.
+module sense (strategy: breadth)
+use vocab.*
+
+## The initial atoms are in SHOP3's state list in listing order: the first atom listed is bound
+## first (it gets the lowest seq). The root tasks are an ordered list (SHOP3's default).
+rule start
+when
+  PlanRequest(plan: p, domain: d, tasks: ts, init: init, mode: m, limit: lim, root: rk)
+  not Plan(plan: p)
+  let tl = if len(ts) == 0 then [("!!inop", [], [])] else ts
+then
+  assert Plan(plan: p, domain: d, mode: m, limit: lim, status: "searching") keep
+  assert Spent(plan: p, backtracks: 0) keep
+  assert Seq(plan: p, next: len(init) + 1) keep
+  for i in range(len(init)) {
+    assert Holds(plan: p, pred: init[i].0, n: len(init[i].1), a0: arg(init[i].1, 0),
+                 a1: arg(init[i].1, 1), a2: arg(init[i].1, 2), args: init[i].1, val: init[i].2,
+                 seq: i + 1, added: 0, deleted: none, dk: none) keep
+  }
+  assert Task(plan: p, id: "r", name: "", args: [], nums: [], depth: 0, created: 0, parent: "",
+              idx: 0, kind: rk, imm: false, key: []) keep
+  assert Reduced(plan: p, node: "r", at: 0, kind: rk) keep
+  for i in range(len(tl)) {
+    assert Task(plan: p, id: "r/{i}", name: tl[i].0, args: tl[i].1, nums: tl[i].2, depth: 0,
+                created: 0, parent: "r", idx: i, kind: "task", imm: false, key: [fl(i)]) keep
+  }
+  assert Agenda(plan: p, step: 0, ops: []) keep
+end

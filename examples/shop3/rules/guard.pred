@@ -1,0 +1,24 @@
+## Search limits. A guard can veto a branch, which turns it into a dead end, so pruning is
+## deterministic and checked; running out of backtracks halts the plan.
+module guard (strategy: recency, auto_focus: true)
+use vocab.*
+
+rule depth_bound
+when
+  Budget(plan: p, max_depth: md)
+  Agenda(plan: p, step: s)
+  Head(plan: p, depth: > md, step: s)
+  not Backtrack(plan: p)
+then
+  assert Backtrack(plan: p) keep
+end
+
+rule backtrack_budget
+when
+  Budget(plan: p, max_backtracks: mb)
+  Spent(plan: p, backtracks: > mb)
+  pl = Plan(plan: p, status: "searching")
+then
+  modify pl(status: "halted")
+  halt "backtrack budget"
+end
