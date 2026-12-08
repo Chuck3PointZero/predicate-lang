@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/Chuck3PointZero/predicate-lang/security/advisories/new
+    about: Report vulnerabilities privately, never in a public issue.
+  - name: Commercial licensing
+    url: https://github.com/Chuck3PointZero/predicate-lang/blob/main/LICENSING.md
+    about: Predicate is AGPL-3.0, with a commercial license from Voicegap Inc.

@@ -1,0 +1,22 @@
+name: Feature request
+description: Propose a change to the language, the compiler, the runtime or Linda.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What you are trying to do, and why the current language or tools make it hard.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you propose
+      description: A sketch is enough. For a language change, show the `.pred` you would like to write.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
