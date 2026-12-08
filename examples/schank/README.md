@@ -1,7 +1,7 @@
 # Schank scripts in Predicate (`.pred`)
 
 This is an implementation of Schank & Abelson's (1977) *scripts* in the Predicate rule language.
-**Status: compiles with 0 warnings and passes its 14 rule tests**, which also run in the repository suite (`tests/test_examples.py`). The first version of this example was written against the spec without a compiler; validating it found two real defects (below) and corrected several claims in this README.
+**Status: compiles with 0 warnings and passes its 14 rule tests**, which also run in the repository suite (`tests/test_examples.py`).
 
 ```bash
 python -m predicate check examples/schank
@@ -58,14 +58,12 @@ Because the inference is logical rather than `keep`, stating the scene later wit
 - **No `auto_focus` on `guard`.** Guard rules read facts that `sense` derives, so they must run after `sense`. The default focus sequence already guarantees that order.
 - **Warn, not Deny.** Story understanding isn't a permission request. Verdicts are kept only because `hook` computes one.
 
-## What validation found
+## Two pitfalls the example handles
 
-Defects fixed in the example:
+1. **A `Warn` must survive the sentence that completes the script.** `leave` is both the completing action and the one missing its precondition (`pay`). `procedure.complete_script` modifies the `Instance` in the same run, so if the `Warn` were supported by that `Instance`, truth maintenance would withdraw it before the verdict is read at quiescence. `Deviation` survives because it is `keep`, so the failure would be recorded but the verdict would say `allow`. The `Warn` is therefore derived from the durable `Deviation` and the event (`guard.warn_missing_precondition`).
+2. **Actions on the wrong track must not vanish.** A distraction check that ignores tracks would count `take_order` on the fast-food track as "predicted" yet never record it. The check is track-aware, and such an action is an `unexpected` deviation.
 
-1. **A `Warn` disappeared on the sentence that completed the script.** `leave` is both the completing action and the one missing its precondition (`pay`). `procedure.complete_script` modifies the `Instance` in the same run, so truth maintenance withdrew the `Warn` (which was supported by that `Instance`) before the verdict was read at quiescence. `Deviation` survived because it is `keep`, so the failure was recorded but the verdict said `allow`. The `Warn` is now derived from the durable `Deviation` and the event (`guard.warn_missing_precondition`).
-2. **Actions on the wrong track vanished.** The distraction check ignored tracks, so `take_order` on the fast-food track counted as "predicted" yet was never recorded. It is now a track-aware `unexpected` deviation.
-
-Not fixed, by design (limits of the example):
+Limits of the example, by design:
 
 - **Roles are bound, not enforced.** The first actor to perform a role's action fills it; nothing flags a second actor, or one actor filling two roles (a customer who also serves).
 - **One episode per story ID.** Once an instance completes, later sentences with that story ID, including a second header, are ignored. Use a new story ID per episode.
