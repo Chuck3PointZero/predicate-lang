@@ -10,6 +10,42 @@ It tells you how to work in this repository, how to write `.pred` programs, how 
 the [language specification](docs/pred-language-spec.md); the
 [tutorial](docs/tutorial/1-the-language.md) teaches the same material by building one program.
 
+## Why an agent would use Predicate
+
+Predicate is agent-first: it is built to carry an agent's instructions. Most such
+instructions are already shaped like a rule: *when* these conditions hold, *then* do or
+forbid this.
+
+Written as `.pred` rules, an instruction is code that the engine runs the same way every
+time, instead of prose the agent has to keep in memory or in a prompt and interpret
+again on each run. The rules are typed and checked, they come with tests written in the
+language, and truth maintenance withdraws a derived fact when its reasons go away. When
+you are given instructions to enforce, or a procedure that must give the same result
+every time, put them in rules.
+
+### The judgment layer (System One)
+
+Some instructions genuinely need judgment: "the body explains why", "this test's
+expectation is wrong". Do not settle those in the rules, and do not leave them to the
+model unchecked. Declare a **judgment** and let a rule `ask` it. The judgment service
+asks the model over a System One interface (typed questions in, probabilities out) and
+computes the confidence itself from the model's probabilities. The answer comes back as
+a fact, and `judged` matches it only when the confidence meets the calibrated threshold.
+If the service cannot answer, it abstains, and the program's own rules decide what
+happens next. Asking never blocks.
+
+There are three response types:
+
+| Type | Use it for |
+|---|---|
+| `yesno` | A question with a yes or no answer |
+| `choice[a, b, c]` | Picking one of a fixed set of options; `permute n` abstains if the answer changes with the option order |
+| `score[1..5]` | Rating against an ordinal rubric |
+
+A judgment can lead to `Warn`, `Note`, `Advice`, `Escalate` or a `ReviewRequest`, but it
+can never be the only thing behind a `Deny` (`P0410`). If you are writing rules that
+enforce an instruction, keep hard refusals in the rules.
+
 ## Working in this repository
 
 - **Target:** CPython 3.12 on Linux x86_64. Dependency locks (`requirements*.txt`) are
